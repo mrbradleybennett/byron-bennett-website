@@ -64,6 +64,7 @@ td a{font-weight:600;text-decoration:none}
 .tag.warn{background:light-dark(#fdecdf,#3a2216);color:var(--acc)}.tag.ok{background:light-dark(#e3f3ea,#14281d);color:var(--good)}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px}
 .card{border:1px solid var(--line);border-radius:10px;padding:16px;background:var(--bg)}
+.splits{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:16px 0 0;font-size:15px}.splits dt{color:var(--mut)}.splits dd{margin:0}
 .card dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:10px 0;font-size:14px}.card dt{color:var(--mut)}.card dd{margin:0}
 .files{list-style:none;padding:0;margin:8px 0;font-size:14px}.files li{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
@@ -94,7 +95,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 <header><div class="bar">
 <div class="brand"><i></i>Byron Bennett · Catalogue</div>
 <nav id="nav">
-<a href="#overview">Overview</a><a href="#tracks">Tracks</a><a href="#money">Costs &amp; revenue</a><a href="#update">Weekly update</a><a href="#rates">Rates &amp; data</a>
+<a href="#overview">Overview</a><a href="#tracks">Tracks</a><a href="#licences">Licences</a><a href="#money">Costs &amp; revenue</a><a href="#update">Weekly update</a><a href="#rates">Rates &amp; data</a>
 </nav>
 <div class="seg" id="curSeg" aria-label="Currency"><button data-cur="AUD">AUD</button><button data-cur="USD">USD</button><button data-cur="EUR">EUR</button></div>
 <span class="small" id="who"></span><button class="sm" id="outBtn" hidden>Sign out</button>
@@ -157,7 +158,8 @@ function roll(t){const s=latest(t.id),f=fc(t,s),ps=psAUD(t);
 function flags(t,r){const out=[];const ls=licOf(t.id);
  if(t.status!=='upcoming'&&!ls.length)out.push(['warn','No licence on file']);
  for(const l of ls){if(l.status==='pending')out.push(['warn',(l.type||'Licence')+' pending']);
-  if(+l.cap&&l.status!=='superseded'&&r.f&&r.f[2]>+l.cap)out.push(['warn','Cap '+M(l.cap)+' · forecast up to '+M(r.f[2])])}
+  if(+l.cap&&l.status!=='superseded'&&r.f&&r.f[2]>+l.cap)out.push(['warn','Cap '+M(l.cap)+' · forecast up to '+M(r.f[2])]);
+  if(l.status!=='superseded'&&/^\d{4}-\d\d-\d\d$/.test(l.cancelEnds||'')&&l.cancelEnds>=today()&&(new Date(l.cancelEnds)-new Date(today()))/864e5<=60)out.push(['warn','Producer can cancel until '+D(l.cancelEnds)])}
  if(r.com)out.push(['warn',money(r.com)+' committed']);
  if(ms(t)<100)out.push(['',ms(t)+'% of master']);
  return out}
@@ -169,6 +171,7 @@ function vOverview(){
  const rs=ts.map(roll).filter(r=>r.s).sort((a,b)=>(b.f?b.f[1]:0)-(a.f?a.f[1]:0));
  const tot=k=>rs.reduce((a,r)=>a+(typeof k==='function'?k(r):r[k]),0);
  const gen=S.costs.filter(c=>!c.trackId);const genPaid=sumAUD(gen.filter(c=>c.status!=='committed')),genCom=sumAUD(gen.filter(c=>c.status==='committed'));
+ const genRev=sumAUD(S.revenue.filter(r=>!r.trackId));
  const allPaid=sumAUD(S.costs.filter(c=>c.status!=='committed')),allCom=sumAUD(S.costs.filter(c=>c.status==='committed'));
  const L=[0,1,2].map(i=>tot(r=>r.f?r.f[i]:r.streams));
  const est=tot('est'),fRev=tot(r=>r.fRev?r.fRev[1]:r.est);
@@ -201,8 +204,8 @@ function vOverview(){
  <section class="band"><div class="wrap"><h2>Profit and loss by track</h2><div class="scroll"><table>
  <thead><tr><th>Track</th><th>Released</th><th class="num">Streams</th><th class="num">Per day</th><th class="num">Lifetime</th><th class="num">Earned (est.)</th><th class="num">Recorded</th><th class="num">Costs paid</th><th class="num">Profit to date</th><th class="num">Lifetime profit</th></tr></thead>
  <tbody>${rows}
- ${gen.length?`<tr><td>Catalogue-wide costs</td><td></td><td></td><td></td><td></td><td></td><td></td><td class="num">${money(genPaid)}</td><td class="num neg">${money(-genPaid)}</td><td class="num neg">${money(-genPaid-genCom)}</td></tr>`:''}
- <tr class="tot"><td>Total</td><td></td><td class="num">${N(tot('streams'))}</td><td class="num">${N(tot('day'))}</td><td class="num">${M(L[1])}</td><td class="num">${money(est)}</td><td class="num">${money(tot('rev'))}</td><td class="num">${money(allPaid)}</td><td class="num">${money(est-allPaid)}</td><td class="num">${money(fRev-allPaid-allCom)}</td></tr>
+ ${genRev||gen.length?`<tr><td>Catalogue-wide costs &amp; revenue</td><td></td><td></td><td></td><td></td><td></td><td class="num">${genRev?money(genRev):'—'}</td><td class="num">${money(genPaid)}</td><td class="num neg">${money(-genPaid)}</td><td class="num neg">${money(-genPaid-genCom)}</td></tr>`:''}
+ <tr class="tot"><td>Total</td><td></td><td class="num">${N(tot('streams'))}</td><td class="num">${N(tot('day'))}</td><td class="num">${M(L[1])}</td><td class="num">${money(est)}</td><td class="num">${money(tot('rev')+genRev)}</td><td class="num">${money(allPaid)}</td><td class="num">${money(est-allPaid)}</td><td class="num">${money(fRev-allPaid-allCom)}</td></tr>
  </tbody></table></div>
  <p class="small">“Earned (est.)” is streams × the rate; “Recorded” is what you've logged from statements, which lag by a few months. Lifetime profit takes off committed costs too.</p></div></section>
  ${attn.length?`<section class="band"><div class="wrap"><h2>Needs attention</h2><ul class="att">${attn.join('')}</ul></div></section>`:''}`}
@@ -222,8 +225,8 @@ function vTrack(id){
  const r=roll(t),sn=snapsOf(id).reverse(),ls=licOf(id),cs=S.costs.filter(c=>c.trackId===id).sort((a,b)=>(b.date||'').localeCompare(a.date||'')),rv=S.revenue.filter(x=>x.trackId===id).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
  const E=S.canEdit,h=HL(t);
  const lic=ls.map(l=>{const fs=S.files.filter(f=>f.licenceId===l.id);return`<div class="card"><div class="head" style="margin:0"><h3>${esc(l.type||'Licence')}</h3><span class="tag ${l.status==='pending'?'warn':'ok'}">${esc(l.status||'')}</span></div>
- <dl><dt>Licensor</dt><dd>${esc(l.producer||'—')}</dd><dt>Date</dt><dd>${D(l.date)}</dd><dt>Fee</dt><dd>${l.fee!==''&&l.fee!==undefined?raw(l.fee,l.currency):'Not recorded'}</dd>
- <dt>Exclusive</dt><dd>${esc(l.exclusive||'—')}</dd><dt>Stream cap</dt><dd>${+l.cap?N(l.cap):'None'}</dd><dt>Master to others</dt><dd>${l.masterToProducer!==''&&l.masterToProducer!==undefined?esc(l.masterToProducer)+'%':'—'}</dd>
+ <dl>${l.beat?`<dt>Beat</dt><dd>${esc(l.beat)}</dd>`:''}<dt>Licensor</dt><dd>${esc(l.producer||'—')}${l.contact?'<br><span class="small">'+esc(l.contact)+'</span>':''}</dd><dt>Date</dt><dd>${D(l.date)}</dd><dt>Fee</dt><dd>${l.fee!==''&&l.fee!==undefined?raw(l.fee,l.currency):'Not recorded'}</dd>
+ <dt>Exclusive</dt><dd>${esc(l.exclusive||'—')}</dd><dt>Limits</dt><dd>${esc(l.limits||(+l.cap?N(l.cap)+' monetised streams':'None stated'))}</dd><dt>Cancel window</dt><dd>${l.cancelEnds?D(l.cancelEnds):'None'}</dd><dt>Master to others</dt><dd>${l.masterToProducer!==''&&l.masterToProducer!==undefined?esc(l.masterToProducer)+'%':'—'}</dd>
  <dt>Publishing</dt><dd>${esc(l.publishing||'—')}</dd><dt>Covers</dt><dd>${(l.trackIds||[]).map(x=>esc(tname(x))).join(', ')}</dd></dl>
  ${l.notes?`<p class="small" style="white-space:pre-wrap">${esc(l.notes)}</p>`:''}
  <ul class="files">${fs.map(f=>`<li>${safeUrl(f.url)?`<a href="${esc(safeUrl(f.url))}" target="_blank" rel="noopener">${esc(f.name)}</a>`:esc(f.name)}<span class="small">${D(f.uploaded)}</span>${E?`<button class="sm danger" data-act="file-del" data-id="${esc(f.id)}">Remove</button>`:''}</li>`).join('')||'<li class="small">No files attached</li>'}</ul>
@@ -239,6 +242,7 @@ function vTrack(id){
  <div class="kpi"><b>${money(r.est)}</b><span>Earned to date (est.)</span></div>
  <div class="kpi"><b>${money(r.paid)}</b><span>Costs paid${r.com?' · '+money(r.com)+' committed':''}</span></div>
  <div class="kpi"><b class="${r.fProfit<0?'neg':'pos'}">${money(r.fProfit)}</b><span>Lifetime profit, likely</span></div></div>
+ ${t.masterSplit||t.publishingSplit?`<dl class="splits"><dt>Master split</dt><dd>${esc(t.masterSplit||'—')}</dd><dt>Publishing</dt><dd>${esc(t.publishingSplit||'—')}</dd></dl>`:''}
  <p class="small">Forecast: daily streams halve every ${h[0]} / ${h[1]} / ${h[2]} days (low / likely / high). ${tags(flags(t,r))}</p>
  </div></section>
  <section class="band"><div class="wrap"><h2>Streams over time</h2>${sn.length?`<div class="fig"><svg id="tchart" role="img" aria-label="Streams to date and forecast lifetime at each snapshot"></svg></div><div class="legend"><span><i style="background:var(--acc)"></i>Streams to date</span><span><i style="background:var(--teal)"></i>Likely lifetime forecast at that date</span></div>`:'<p class="empty">No snapshots yet.</p>'}
@@ -259,6 +263,21 @@ function ledger(items,kind,showTrack){
  ${items.map(x=>`<tr><td>${D(x.date)}</td>${showTrack?`<td>${x.trackId?`<a href="#track-${esc(x.trackId)}">${esc(tname(x.trackId))}</a>`:'Catalogue-wide'}</td>`:''}<td>${esc(kind==='cost'?x.category:x.source)}</td><td>${esc(x.description||'')}</td>${kind==='cost'?`<td><span class="tag ${x.status==='committed'?'warn':''}">${esc(x.status||'paid')}</span></td>`:''}<td class="num">${raw(x.amount,x.currency)}</td><td class="num">${money(toAUD(x.amount,x.currency))}</td>${E?`<td><button class="sm" data-act="${kind}-edit" data-id="${esc(x.id)}">Edit</button></td>`:''}</tr>`).join('')}
  <tr class="tot"><td>Total</td>${showTrack?'<td></td>':''}<td></td><td></td>${kind==='cost'?'<td></td>':''}<td></td><td class="num">${money(sumAUD(items))}</td>${E?'<td></td>':''}</tr></tbody></table></div>`}
 
+function vLicences(){
+ const E=S.canEdit,ts=[...S.tracks].sort(byRel);
+ const rows=ts.map(t=>{const ls=licOf(t.id);const r=roll(t);const lim=ls.filter(l=>l.status!=='superseded');
+  const cell=f=>lim.map(l=>f(l)).filter(Boolean).map(x=>`<div>${x}</div>`).join('')||'<span class="small">—</span>';
+  return`<tr><td><a href="#track-${esc(t.id)}">${esc(t.title)}</a><br><span class="small">${esc(t.status||'')} · ${D(t.release)}</span></td>
+  <td>${ls.length?cell(l=>esc([l.beat?'“'+l.beat+'”':'',l.producer].filter(Boolean).join(' · '))):'<span class="tag warn">No licence on file</span>'}</td>
+  <td>${cell(l=>`${esc(l.type||'')}${l.date?' <span class="small">('+D(l.date)+')</span>':''} <span class="tag ${l.status==='pending'?'warn':l.exclusive==='yes'?'ok':''}">${esc(l.status==='pending'?'pending':l.exclusive==='yes'?'exclusive':'non-exclusive')}</span>`)}</td>
+  <td>${cell(l=>{const c=+l.cap,over=c&&r.f&&r.f[2]>c;return esc(l.limits||(c?N(c)+' monetised streams':'Unlimited'))+(over?` <span class="tag warn">forecast up to ${M(r.f[2])}</span>`:'')})}</td>
+  <td>${esc(t.masterSplit||'Byron '+ms(t)+'%')}</td><td>${esc(t.publishingSplit||'')||cell(l=>esc(l.publishing||''))}</td>
+  <td>${cell(l=>l.cancelEnds?D(l.cancelEnds):'')}</td>
+  <td class="num">${cell(l=>l.fee!==''&&l.fee!==undefined?raw(l.fee,l.currency):'')}</td>
+  <td class="num">${S.files.filter(f=>f.trackId===t.id||lim.some(l=>l.id===f.licenceId)).length||''}</td></tr>`}).join('');
+ return`<section class="band"><div class="wrap"><div class="head"><div><h1>Licences &amp; splits</h1><p class="sub">Every beat licence, producer and remix agreement, with each track's master and publishing splits and the usage limits that apply.</p></div>${E?'<button class="pri" data-act="lic-new">Add licence</button>':''}</div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Track</th><th>Beat &amp; producer</th><th>Licence</th><th>Limits</th><th>Master split</th><th>Publishing</th><th>Cancel window</th><th class="num">Fee</th><th class="num">Files</th></tr></thead><tbody>${rows}</tbody></table></div>
+ <p class="small">Superseded licences are hidden here; they stay on each track's page.</p></div></section>`}
 let mFilter='';
 function vMoney(){
  const f=x=>!mFilter||(mFilter==='_'?!x.trackId:x.trackId===mFilter);
@@ -302,11 +321,11 @@ function draw(){
  if(!S.ready){return}
  let html;
  if(h.startsWith('track-'))html=vTrack(h.slice(6));
- else html=({tracks:vTracks,money:vMoney,update:vUpdate,rates:vRates}[h]||vOverview)();
+ else html=({tracks:vTracks,licences:vLicences,money:vMoney,update:vUpdate,rates:vRates}[h]||vOverview)();
  const y=window.scrollY,same=draw.last===h;draw.last=h;
  document.getElementById('main').innerHTML=html;
  if(same)window.scrollTo(0,y);
- for(const a of document.querySelectorAll('#nav a')){const k=a.getAttribute('href').slice(1);a.classList.toggle('on',k===h||(k==='tracks'&&h.startsWith('track-'))||(k==='overview'&&!['tracks','money','update','rates'].includes(h)&&!h.startsWith('track-')))}
+ for(const a of document.querySelectorAll('#nav a')){const k=a.getAttribute('href').slice(1);a.classList.toggle('on',k===h||(k==='tracks'&&h.startsWith('track-'))||(k==='overview'&&!['tracks','licences','money','update','rates'].includes(h)&&!h.startsWith('track-')))}
  for(const b of document.querySelectorAll('#curSeg button'))b.classList.toggle('on',b.dataset.cur===cur);
  if(ro){ro.disconnect();ro=null}
  const svg=document.getElementById('tchart');if(svg){const t=S.tracks.find(t=>t.id===h.slice(6));ro=new ResizeObserver(()=>chart(svg,t));ro.observe(svg)}
@@ -357,11 +376,11 @@ const newId=col=>doc(cref(col)).id;
 const slug=s=>(s||'track').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||'track';
 
 const TF=[{k:'title',l:'Title',req:1},{k:'status',l:'Status',t:'select',o:['released','upcoming','unreleased']},{k:'release',l:'Release date',t:'date'},{k:'producer',l:'Producer(s)'},
- {k:'masterShare',l:'Share of master income Byron receives (%)',t:'number',d:100},{k:'isrc',l:'ISRC'},
+ {k:'masterShare',l:'Share of master income Byron receives (%)',t:'number',d:100},{k:'masterSplit',l:'Master split (who gets what)'},{k:'publishingSplit',l:'Publishing / writer split'},{k:'isrc',l:'ISRC'},
  {k:'hlLow',l:'Days for daily streams to halve: low case',t:'number',d:90},{k:'hlLikely',l:'… likely case',t:'number',d:150},{k:'hlHigh',l:'… high case',t:'number',d:270},{k:'notes',l:'Notes',t:'textarea'}];
-const LF=[{k:'trackIds',l:'Covers tracks',t:'tracks'},{k:'producer',l:'Licensor / producer'},{k:'type',l:'Licence type',req:1},{k:'status',l:'Status',t:'select',o:['active','pending','superseded','expired']},
+const LF=[{k:'trackIds',l:'Covers tracks',t:'tracks'},{k:'kind',l:'Kind',t:'select',o:['Beat licence','Producer agreement','Remix agreement','Other']},{k:'beat',l:'Beat name'},{k:'producer',l:'Licensor / producer'},{k:'contact',l:'Contact email'},{k:'type',l:'Licence type',req:1},{k:'status',l:'Status',t:'select',o:['active','pending','superseded','expired']},
  {k:'date',l:'Date',t:'date'},{k:'fee',l:'Fee',t:'number'},{k:'currency',l:'Currency',t:'select',o:['USD','AUD','EUR']},{k:'exclusive',l:'Exclusive',t:'select',o:['no','yes']},
- {k:'cap',l:'Stream cap (blank if none)',t:'number'},{k:'masterToProducer',l:'Master share to others (%)',t:'number'},{k:'publishing',l:'Publishing split'},{k:'notes',l:'Notes',t:'textarea'}];
+ {k:'limits',l:'Usage limits, as written'},{k:'cap',l:'Monetised stream cap, as a number (blank if none)',t:'number'},{k:'cancelEnds',l:'Producer can cancel until (date)',t:'date'},{k:'masterToProducer',l:'Master share to others (%)',t:'number'},{k:'publishing',l:'Publishing split'},{k:'notes',l:'Notes',t:'textarea'}];
 const CF=[{k:'trackId',l:'Track',t:'select',o:null},{k:'date',l:'Date',t:'date',d:today()},{k:'category',l:'Category',t:'select',o:COSTCAT},{k:'description',l:'Description'},
  {k:'amount',l:'Amount',t:'number',req:1},{k:'currency',l:'Currency',t:'select',o:['AUD','USD','EUR']},{k:'status',l:'Status',t:'select',o:['paid','committed']}];
 const RF=[{k:'trackId',l:'Track',t:'select',o:null},{k:'date',l:'Date received',t:'date',d:today()},{k:'source',l:'Source',t:'select',o:REVSRC},{k:'description',l:'Description (period, statement no.)'},
