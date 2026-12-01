@@ -508,7 +508,7 @@ function exportJSON(){const out={exported:new Date().toISOString(),rates:R()};fo
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:'application/json'}));a.download='byron-catalogue-'+today()+'.json';document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 let pendingImport=null;
 function stage(txt,label){try{const j=JSON.parse(txt);const parts=COLS.filter(c=>Array.isArray(j[c])&&j[c].length).map(c=>j[c].length+' '+c);
-  if(!parts.length&&!j.rates)throw new Error('no records found');pendingImport={data:j,summary:'Ready to import from '+label+': '+(parts.join(', ')||'')+(j.rates?(parts.length?', ':'')+'rates':'')+'.'};render()}
+  if(!parts.length&&!j.rates&&!j.access)throw new Error('no records found');pendingImport={data:j,summary:'Ready to import from '+label+': '+(parts.join(', ')||'')+(j.rates?(parts.length?', ':'')+'rates':'')+(j.access?', access list':'')+'.'};render()}
  catch(err){toast('Could not read that data: '+err.message)}}
 ACT['import-paste']=()=>{const t=document.getElementById('importTxt');if(t&&t.value.trim())stage(t.value,'pasted data');else toast('Paste the data first')};
 document.getElementById('importIn').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -518,6 +518,7 @@ document.getElementById('importIn').addEventListener('change',async e=>{const f=
 async function importGo(){if(!pendingImport)return;const j=pendingImport.data;const ops=[];
  for(const c of COLS)for(const r of (Array.isArray(j[c])?j[c]:[]))if(r&&r.id&&/^[\w.~:@+-]+$/.test(r.id)){const d={...r};delete d.id;ops.push([dref(c,r.id),d])}
  if(j.rates&&typeof j.rates==='object')ops.push([dref('config','rates'),j.rates]);
+ if(j.access&&Array.isArray(j.access.editors))ops.push([dref('config','access'),{editors:j.access.editors.map(x=>String(x).toLowerCase())}]);
  try{for(let k=0;k<ops.length;k+=400){const b=writeBatch(fs);for(const [rf,d] of ops.slice(k,k+400))b.set(rf,d);await b.commit()}
   toast('Imported '+ops.length+' records');pendingImport=null;location.hash='overview'}catch(err){toast('Import failed: '+err.message)}}
 document.getElementById('dkIn').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{parseDK(await f.text(),f.name)}catch(err){toast('Could not read that report: '+err.message)}});
@@ -531,6 +532,8 @@ onAuthStateChanged(auth,user=>{unsubs.forEach(u=>u());unsubs=[];S.loaded.clear()
  let denied=false;const fail=e=>{clearTimeout(timer);if(e.code==='permission-denied'){if(!denied){denied=true;unsubs.forEach(u=>u());unsubs=[];gate('Signed in as '+user.email+", but this account doesn't have access to the catalogue. Sign out and use the admin account, or add this email to the Firestore rules.")}}else note('Could not load the catalogue: '+e.message)};
  for(const c of COLS)unsubs.push(onSnapshot(cref(c),q=>{S[c]=q.docs.map(d=>({id:d.id,...d.data()}));if(!q.metadata.fromCache){S.loaded.add(c);if(S.loaded.size===COLS.length){clearTimeout(timer);note('')}}render()},fail));
  unsubs.push(onSnapshot(dref('config','rates'),d=>{if(d.exists())S.rates={...S.rates,...d.data()};render()},fail));
+ unsubs.push(onSnapshot(dref('config','access'),d=>{const ed=d.exists()?(d.data().editors||[]):null;S.canEdit=!ed||ed.includes(String(user.email||'').toLowerCase());
+  if(!S.canEdit){S.assets=false;who.textContent=user.email+' · view only'}render()},()=>{}));
 });
 }
 </script>
