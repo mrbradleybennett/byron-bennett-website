@@ -182,10 +182,11 @@ function flags(t,r){const out=[];const ls=licOf(t.id);
  if(t.status!=='upcoming'&&!ls.length)out.push(['warn','No licence on file']);
  for(const l of ls){if(l.status==='pending')out.push(['warn',(l.type||'Licence')+' pending']);
   if(+l.cap&&l.status!=='superseded'&&r.f&&r.f[2]>+l.cap)out.push(['warn','Cap '+M(l.cap)+' · forecast up to '+M(r.f[2])]);
-  if(l.status!=='superseded'&&/^\d{4}-\d\d-\d\d$/.test(l.cancelEnds||'')&&l.cancelEnds>=today()&&(new Date(l.cancelEnds)-new Date(today()))/864e5<=60)out.push(['warn','Producer can cancel until '+D(l.cancelEnds)])}
+  if(l.status!=='superseded'&&/^\d{4}-\d\d-\d\d$/.test(l.cancelEnds||'')&&l.cancelEnds>=today()&&(new Date(l.cancelEnds)-new Date(today()))/864e5<=60)out.push(['warn',pname(l)+' can cancel until '+D(l.cancelEnds)])}
  if(r.com)out.push(['warn',money(r.com)+' committed']);
  if(ms(t)<100)out.push(['',ms(t)+'% of master']);
  return out}
+const pname=l=>l.short||String(l.producer||'Producer').split(' (')[0];
 const tags=a=>a.map(([k,v])=>`<span class="tag ${k}">${esc(v)}</span>`).join('');
 
 /* ---------- views ---------- */
@@ -238,20 +239,19 @@ function emptyCat(){return`<section class="band"><div class="wrap"><h1>No tracks
 
 let tSort={k:'',d:1};try{tSort={...tSort,...JSON.parse(localStorage.getItem('bbtsort')||'{}')}}catch(e){}
 let tShow={released:true,upcoming:true,produced:false,demo:false,idea:false,other:false};try{tShow={...tShow,...JSON.parse(localStorage.getItem('bbtshow')||'{}')}}catch(e){}
-function limTags(t,r){const out=[];
- for(const l of licOf(t.id).filter(l=>l.status!=='superseded')){const c=+l.cap,txt=String(l.limits||'');
-  if(c){const used=r.streams/c,over=(r.f&&r.f[2]>c)||used>=0.8;out.push([over?'warn':'',M(c)+' stream cap'+(r.streams?' · '+Math.round(used*100)+'% used':'')+(r.f&&r.f[2]>c?' · forecast up to '+M(r.f[2]):'')])}
-  if(/no radio|\(0 stations\)/i.test(txt))out.push(['warn','No radio']);else{const m=txt.match(/(\d+) radio stations?/i);if(m)out.push(['',m[1]+' radio stations only'])}
-  if(/NO music video|no video|0 monetised video/i.test(txt))out.push(['warn',/NO music video|no video/i.test(txt)?'No music video':'No monetised video']);
-  if(/no YouTube monetisation|not monetisable on YouTube/i.test(txt))out.push(['warn','No YouTube monetisation']);
-  if(+l.masterToProducer>0&&l.kind!=='Remix agreement')out.push(['warn','Producer takes '+l.masterToProducer+'% of master']);
-  if(/^\d{4}-\d\d-\d\d$/.test(l.cancelEnds||'')&&l.cancelEnds>=today())out.push([(new Date(l.cancelEnds)-new Date(today()))/864e5<=60?'warn':'','Producer can cancel until '+D(l.cancelEnds)]);
-  if(l.status==='pending')out.push(['warn',(l.type||'Licence')+' pending'])}
+function limFor(l,t,r){const out=[],c=+l.cap,txt=String(l.limits||'');
+ if(c){const used=r.streams/c,over=(r.f&&r.f[2]>c)||used>=0.8;out.push([over?'warn':'',M(c)+' stream cap'+(r.streams?' · '+Math.round(used*100)+'% used':'')+(r.f&&r.f[2]>c?' · forecast up to '+M(r.f[2]):'')])}
+ if(/no radio|\(0 stations\)/i.test(txt))out.push(['warn','No radio']);else{const m=txt.match(/(\d+) radio stations?/i);if(m)out.push(['',m[1]+' radio stations only'])}
+ if(/NO music video|no video|0 monetised video/i.test(txt))out.push(['warn',/NO music video|no video/i.test(txt)?'No music video':'No monetised video']);
+ if(/no YouTube monetisation|not monetisable on YouTube/i.test(txt))out.push(['warn','No YouTube monetisation']);
+ if(+l.masterToProducer>0&&l.kind!=='Remix agreement')out.push(['warn',pname(l)+' takes '+l.masterToProducer+'% of master']);
+ if(/^\d{4}-\d\d-\d\d$/.test(l.cancelEnds||'')&&l.cancelEnds>=today())out.push([(new Date(l.cancelEnds)-new Date(today()))/864e5<=60?'warn':'',pname(l)+' can cancel until '+D(l.cancelEnds)]);
+ if(l.status==='pending')out.push(['warn',(l.type||'Licence')+' pending']);
  return out}
+function licTone(l,t,r){const w=limFor(l,t,r).some(x=>x[0]==='warn');return w?'warn':l.exclusive==='yes'?'ok':''}
 function licCell(t,r){const act=licOf(t.id).filter(l=>l.status!=='superseded');
  if(!act.length)return t.status==='idea'?'<span class="small">—</span>':'<span class="tag warn">No licence on file</span>';
- const lim=limTags(t,r);
- return act.filter(l=>l.status!=='pending').map(l=>`<span class="tag ${l.exclusive==='yes'?'ok':''}">${esc(l.type||'Licence')}</span>`).join('')+(lim.length?'<br>'+tags(lim):'')}
+ return act.map(l=>{const lim=limFor(l,t,r);return`<div style="margin-bottom:4px">${l.status==='pending'?'':`<span class="tag ${licTone(l,t,r)}">${esc(l.type||'Licence')}</span>`}${tags(lim)}</div>`}).join('')}
 function vTracks(){
  const grp=t=>['released','upcoming','produced','demo','idea'].includes(t.status)?t.status:'other';
  const GO=['released','upcoming','produced','demo','idea','other'];
@@ -272,7 +272,7 @@ function vTrack(id){
  const t=S.tracks.find(t=>t.id===id);if(!t)return`<section class="band"><div class="wrap"><h1>Track not found</h1><p><a href="#tracks">Back to tracks</a></p></div></section>`;
  const r=roll(t),sn=snapsOf(id).reverse(),ls=licOf(id),cs=S.costs.filter(c=>c.trackId===id).sort((a,b)=>(b.date||'').localeCompare(a.date||'')),rv=S.revenue.filter(x=>x.trackId===id).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
  const E=S.canEdit,h=HL(t);
- const lic=ls.map(l=>{const fs=S.files.filter(f=>f.licenceId===l.id);return`<div class="card"><div class="head" style="margin:0"><h3>${esc(l.type||'Licence')}</h3><span class="tag ${l.status==='pending'?'warn':'ok'}">${esc(l.status||'')}</span></div>
+ const lic=ls.map(l=>{const fs=S.files.filter(f=>f.licenceId===l.id);return`<div class="card"><div class="head" style="margin:0"><h3>${esc(l.type||'Licence')}</h3><span class="tag ${l.status==='pending'?'warn':l.status==='superseded'?'':licTone(l,t,r)}">${esc(l.status||'')}</span></div>
  <dl>${l.beat?`<dt>Beat</dt><dd>${esc(l.beat)}</dd>`:''}<dt>Licensor</dt><dd>${esc(l.producer||'—')}${l.contact?'<br><span class="small">'+esc(l.contact)+'</span>':''}</dd><dt>Date</dt><dd>${D(l.date)}</dd><dt>Fee</dt><dd>${l.fee!==''&&l.fee!==undefined?raw(l.fee,l.currency):'Not recorded'}</dd>
  <dt>Exclusive</dt><dd>${esc(l.exclusive||'—')}</dd><dt>Limits</dt><dd>${esc(l.limits||(+l.cap?N(l.cap)+' monetised streams':'None stated'))}</dd><dt>Cancel window</dt><dd>${l.cancelEnds?D(l.cancelEnds):'None'}</dd><dt>Master to others</dt><dd>${l.masterToProducer!==''&&l.masterToProducer!==undefined?esc(l.masterToProducer)+'%':'—'}</dd>
  <dt>Publishing</dt><dd>${esc(l.publishing||'—')}</dd><dt>Covers</dt><dd>${(l.trackIds||[]).map(x=>esc(tname(x))).join(', ')}</dd></dl>
@@ -462,7 +462,7 @@ const slug=s=>(s||'track').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|
 const TF=[{k:'title',l:'Title',req:1},{k:'status',l:'Status',t:'select',o:[['released','Released'],['upcoming','Upcoming (scheduled)'],['produced','Produced, not scheduled'],['demo','Demo'],['idea','Idea'],['unreleased','Other, not scheduled']]},{k:'release',l:'Release date',t:'date'},{k:'producer',l:'Producer(s)'},
  {k:'masterShare',l:'Share of master income Byron receives (%)',t:'number',d:100},{k:'masterSplit',l:'Master split (who gets what)'},{k:'publishingSplit',l:'Publishing / writer split'},{k:'isrc',l:'ISRC'},
  {k:'hlLow',l:'Days for daily streams to halve: low case',t:'number',d:90},{k:'hlLikely',l:'… likely case',t:'number',d:150},{k:'hlHigh',l:'… high case',t:'number',d:270},{k:'notes',l:'Notes',t:'textarea'}];
-const LF=[{k:'trackIds',l:'Covers tracks',t:'tracks'},{k:'kind',l:'Kind',t:'select',o:['Beat licence','Producer agreement','Remix agreement','Other']},{k:'beat',l:'Beat name'},{k:'producer',l:'Licensor / producer'},{k:'contact',l:'Contact email'},{k:'type',l:'Licence type',req:1},{k:'status',l:'Status',t:'select',o:['active','pending','superseded','expired']},
+const LF=[{k:'trackIds',l:'Covers tracks',t:'tracks'},{k:'kind',l:'Kind',t:'select',o:['Beat licence','Producer agreement','Remix agreement','Other']},{k:'beat',l:'Beat name'},{k:'producer',l:'Licensor / producer'},{k:'short',l:'Short name used in alerts (e.g. Wolfgang)'},{k:'contact',l:'Contact email'},{k:'type',l:'Licence type',req:1},{k:'status',l:'Status',t:'select',o:['active','pending','superseded','expired']},
  {k:'date',l:'Date',t:'date'},{k:'fee',l:'Fee',t:'number'},{k:'currency',l:'Currency',t:'select',o:['USD','AUD','EUR']},{k:'exclusive',l:'Exclusive',t:'select',o:['no','yes']},
  {k:'limits',l:'Usage limits, as written'},{k:'cap',l:'Monetised stream cap, as a number (blank if none)',t:'number'},{k:'cancelEnds',l:'Producer can cancel until (date)',t:'date'},{k:'masterToProducer',l:'Master share to others (%)',t:'number'},{k:'publishing',l:'Publishing split'},{k:'notes',l:'Notes',t:'textarea'}];
 const CF=[{k:'trackId',l:'Track',t:'select',o:null},{k:'date',l:'Date',t:'date',d:today()},{k:'category',l:'Category',t:'select',o:COSTCAT},{k:'description',l:'Description'},
