@@ -488,7 +488,7 @@ const ARM=new Set(['file-del','mdel','import-go']);
 let fileTarget=null;
 document.addEventListener('click',e=>{
  const c=e.target.closest('[data-cur]');if(c){cur=c.dataset.cur;try{localStorage.setItem('bbcur',cur)}catch(x){}render();return}
- const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;if(!ACT[a])return;
+ const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;if(!ACT[a])return;if(b.tagName==='A')e.preventDefault();
  if(ARM.has(a)&&!b.dataset.armed){b.dataset.armed='1';b.dataset.txt=b.textContent;b.textContent='Confirm';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent=b.dataset.txt}},4000);return}
  ACT[a](b)});
 document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeM()});
