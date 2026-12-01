@@ -232,16 +232,17 @@ function vOverview(){
 
 function emptyCat(){return`<section class="band"><div class="wrap"><h1>No tracks yet</h1><p class="sub">Add a track to start the catalogue.</p>${S.canEdit?'<div class="acts"><button class="pri" data-act="track-new">Add track</button></div>':''}</div></section>`}
 
-let tShow={released:true,upcoming:true,later:false};try{tShow={...tShow,...JSON.parse(localStorage.getItem('bbtshow')||'{}')}}catch(e){}
+let tShow={released:true,upcoming:true,produced:false,demo:false,idea:false,other:false};try{tShow={...tShow,...JSON.parse(localStorage.getItem('bbtshow')||'{}')}}catch(e){}
 function vTracks(){
- const grp=t=>t.status==='released'?'released':t.status==='upcoming'?'upcoming':'later';
- const all=[...S.tracks].sort((a,b)=>grp(a)===grp(b)?(grp(a)==='upcoming'?(a.release||'').localeCompare(b.release||''):byRel(a,b)):0);
+ const grp=t=>['released','upcoming','produced','demo','idea'].includes(t.status)?t.status:'other';
+ const GO=['released','upcoming','produced','demo','idea','other'];
+ const all=[...S.tracks].sort((a,b)=>grp(a)===grp(b)?(grp(a)==='upcoming'?(a.release||'').localeCompare(b.release||''):byRel(a,b)||a.title.localeCompare(b.title)):GO.indexOf(grp(a))-GO.indexOf(grp(b)));
  const ts=all.filter(t=>tShow[grp(t)]);
  const cnt=k=>all.filter(t=>grp(t)===k).length;
  const rows=ts.map(t=>{const r=roll(t);return`<tr><td><a href="#track-${esc(t.id)}">${esc(t.title)}</a></td><td>${esc(t.status||'')}</td><td>${D(t.release)}</td><td>${esc(t.producer||'')}</td>
  <td class="num">${N(r.streams)}</td><td class="num">${r.f?M(r.f[1]):'—'}</td><td>${licOf(t.id).map(l=>`<span class="tag ${l.status==='pending'?'warn':'ok'}">${esc(l.type||'Licence')}</span>`).join('')||'<span class="tag warn">None on file</span>'}</td></tr>`}).join('');
  return`<section class="band"><div class="wrap"><div class="head"><h1>Tracks</h1>${S.canEdit?'<button class="pri" data-act="track-new">Add track</button>':''}</div>
- <div class="chk" style="margin:0 0 14px;font-size:15px">${['released','upcoming','later'].map(k=>`<label><input type="checkbox" data-tshow="${k}" ${tShow[k]?'checked':''}> ${{released:'Released',upcoming:'Upcoming',later:'Not scheduled (produced, demos, ideas)'}[k]} <span class="small">(${cnt(k)})</span></label>`).join('')}</div>
+ <div class="chk" style="margin:0 0 14px;font-size:15px">${GO.filter(k=>k!=='other'||cnt(k)).map(k=>`<label><input type="checkbox" data-tshow="${k}" ${tShow[k]?'checked':''}> ${{released:'Released',upcoming:'Upcoming',produced:'Produced',demo:'Demos',idea:'Ideas',other:'Other, not scheduled'}[k]} <span class="small">(${cnt(k)})</span></label>`).join('')}</div>
  ${ts.length?`<table class="stack"><thead><tr><th>Track</th><th>Status</th><th>Released</th><th>Producer</th><th class="num">Streams</th><th class="num">Lifetime</th><th>Licences</th></tr></thead><tbody>${rows}</tbody></table>`:`<p class="empty">${all.length?'No tracks match these filters.':'No tracks yet.'}</p>`}
  </div></section>`}
 
