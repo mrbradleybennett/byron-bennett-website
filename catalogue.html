@@ -232,15 +232,16 @@ function vOverview(){
 
 function emptyCat(){return`<section class="band"><div class="wrap"><h1>No tracks yet</h1><p class="sub">Add a track to start the catalogue.</p>${S.canEdit?'<div class="acts"><button class="pri" data-act="track-new">Add track</button></div>':''}</div></section>`}
 
-let tShow={released:true,upcoming:true};try{tShow={...tShow,...JSON.parse(localStorage.getItem('bbtshow')||'{}')}}catch(e){}
+let tShow={released:true,upcoming:true,later:false};try{tShow={...tShow,...JSON.parse(localStorage.getItem('bbtshow')||'{}')}}catch(e){}
 function vTracks(){
- const all=[...S.tracks].sort(byRel),isRel=t=>t.status==='released';
- const ts=all.filter(t=>isRel(t)?tShow.released:tShow.upcoming);
- const cnt=k=>all.filter(t=>k==='released'?isRel(t):!isRel(t)).length;
+ const grp=t=>t.status==='released'?'released':t.status==='upcoming'?'upcoming':'later';
+ const all=[...S.tracks].sort((a,b)=>grp(a)===grp(b)?(grp(a)==='upcoming'?(a.release||'').localeCompare(b.release||''):byRel(a,b)):0);
+ const ts=all.filter(t=>tShow[grp(t)]);
+ const cnt=k=>all.filter(t=>grp(t)===k).length;
  const rows=ts.map(t=>{const r=roll(t);return`<tr><td><a href="#track-${esc(t.id)}">${esc(t.title)}</a></td><td>${esc(t.status||'')}</td><td>${D(t.release)}</td><td>${esc(t.producer||'')}</td>
  <td class="num">${N(r.streams)}</td><td class="num">${r.f?M(r.f[1]):'—'}</td><td>${licOf(t.id).map(l=>`<span class="tag ${l.status==='pending'?'warn':'ok'}">${esc(l.type||'Licence')}</span>`).join('')||'<span class="tag warn">None on file</span>'}</td></tr>`}).join('');
  return`<section class="band"><div class="wrap"><div class="head"><h1>Tracks</h1>${S.canEdit?'<button class="pri" data-act="track-new">Add track</button>':''}</div>
- <div class="chk" style="margin:0 0 14px;font-size:15px">${['released','upcoming'].map(k=>`<label><input type="checkbox" data-tshow="${k}" ${tShow[k]?'checked':''}> ${k==='released'?'Released':'Upcoming'} <span class="small">(${cnt(k)})</span></label>`).join('')}</div>
+ <div class="chk" style="margin:0 0 14px;font-size:15px">${['released','upcoming','later'].map(k=>`<label><input type="checkbox" data-tshow="${k}" ${tShow[k]?'checked':''}> ${{released:'Released',upcoming:'Upcoming',later:'Not scheduled (produced, demos, ideas)'}[k]} <span class="small">(${cnt(k)})</span></label>`).join('')}</div>
  ${ts.length?`<table class="stack"><thead><tr><th>Track</th><th>Status</th><th>Released</th><th>Producer</th><th class="num">Streams</th><th class="num">Lifetime</th><th>Licences</th></tr></thead><tbody>${rows}</tbody></table>`:`<p class="empty">${all.length?'No tracks match these filters.':'No tracks yet.'}</p>`}
  </div></section>`}
 
@@ -345,7 +346,7 @@ function vMoney(){
  ${ledger(rv,'rev',true)}<p class="small">DistroKid reports are grouped by track and sale month and matched on ISRC. Importing the same month again updates it rather than adding it twice.</p></div></section>`}
 
 function vUpdate(){
- const ts=S.tracks.filter(t=>t.status!=='unreleased'&&t.status!=='upcoming').sort(byRel);
+ const ts=S.tracks.filter(t=>t.status==='released').sort(byRel);
  if(!S.canEdit)return`<section class="band"><div class="wrap"><h1>Weekly update</h1><p class="sub">Only editors can add snapshots.</p></div></section>`;
  return`<section class="band"><div class="wrap"><h1>Stream updates</h1><p class="sub">Weekly: copy each track's numbers from Spotify for Artists: lifetime streams, listeners and saves from the lifetime view, and streams from the last-7-days view. Leave a row blank to skip it. The forecast uses last 7 days ÷ 7 as the current daily rate.</p>
  <form id="upd" class="upd"><label style="max-width:220px;margin:18px 0">Snapshot date<input type="date" name="date" value="${today()}" required></label>
@@ -355,7 +356,7 @@ function vUpdate(){
  <section class="band"><div class="wrap"><h2>Monthly Spotify streams</h2><p class="sub">Each track's Spotify streams for one calendar month (Spotify for Artists → song → choose the month). Matched against DistroKid's sale month to work out actual income per 1M streams.</p>
  <form id="monF" class="upd"><label style="max-width:220px;margin:18px 0">Month<input type="month" name="month" value="${ym(new Date(Date.now()-30*864e5))}" required></label>
  <div class="scroll"><table><thead><tr><th>Track</th><th>Spotify streams that month</th></tr></thead><tbody>
- ${S.tracks.filter(t=>t.status!=='upcoming'&&t.status!=='unreleased').sort(byRel).map(t=>`<tr><td>${esc(t.title)}</td><td><input type="number" inputmode="numeric" min="0" step="1" name="m__${esc(t.id)}" aria-label="${esc(t.title)} monthly streams"></td></tr>`).join('')}
+ ${S.tracks.filter(t=>t.status==='released').sort(byRel).map(t=>`<tr><td>${esc(t.title)}</td><td><input type="number" inputmode="numeric" min="0" step="1" name="m__${esc(t.id)}" aria-label="${esc(t.title)} monthly streams"></td></tr>`).join('')}
  </tbody></table></div><div class="acts"><button class="pri" type="submit">Save month</button></div></form></div></section>`}
 
 function vRates(){
@@ -435,7 +436,7 @@ async function del(col,id){await deleteDoc(dref(col,id))}
 const newId=col=>doc(cref(col)).id;
 const slug=s=>(s||'track').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||'track';
 
-const TF=[{k:'title',l:'Title',req:1},{k:'status',l:'Status',t:'select',o:['released','upcoming','unreleased']},{k:'release',l:'Release date',t:'date'},{k:'producer',l:'Producer(s)'},
+const TF=[{k:'title',l:'Title',req:1},{k:'status',l:'Status',t:'select',o:[['released','Released'],['upcoming','Upcoming (scheduled)'],['produced','Produced, not scheduled'],['demo','Demo'],['idea','Idea'],['unreleased','Other, not scheduled']]},{k:'release',l:'Release date',t:'date'},{k:'producer',l:'Producer(s)'},
  {k:'masterShare',l:'Share of master income Byron receives (%)',t:'number',d:100},{k:'masterSplit',l:'Master split (who gets what)'},{k:'publishingSplit',l:'Publishing / writer split'},{k:'isrc',l:'ISRC'},
  {k:'hlLow',l:'Days for daily streams to halve: low case',t:'number',d:90},{k:'hlLikely',l:'… likely case',t:'number',d:150},{k:'hlHigh',l:'… high case',t:'number',d:270},{k:'notes',l:'Notes',t:'textarea'}];
 const LF=[{k:'trackIds',l:'Covers tracks',t:'tracks'},{k:'kind',l:'Kind',t:'select',o:['Beat licence','Producer agreement','Remix agreement','Other']},{k:'beat',l:'Beat name'},{k:'producer',l:'Licensor / producer'},{k:'contact',l:'Contact email'},{k:'type',l:'Licence type',req:1},{k:'status',l:'Status',t:'select',o:['active','pending','superseded','expired']},
