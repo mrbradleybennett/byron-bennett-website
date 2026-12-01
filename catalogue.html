@@ -60,6 +60,7 @@ td{border-bottom:1px solid var(--line);padding:9px 10px;vertical-align:top}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 tr.tot td{font-weight:700;border-top:2px solid var(--ink);border-bottom:0}
 td a{font-weight:600;text-decoration:none}
+.sortbtn{all:unset;cursor:pointer;font:inherit;color:inherit;white-space:nowrap}.sortbtn:hover{color:var(--ink)}.sortbtn:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--panel);color:var(--mut);white-space:nowrap;margin:2px 4px 2px 0}
 .tag.warn{background:light-dark(#fdecdf,#3a2216);color:var(--acc)}.tag.ok{background:light-dark(#e3f3ea,#14281d);color:var(--good)}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px}
@@ -235,18 +236,22 @@ function vOverview(){
 
 function emptyCat(){return`<section class="band"><div class="wrap"><h1>No tracks yet</h1><p class="sub">Add a track to start the catalogue.</p>${S.canEdit?'<div class="acts"><button class="pri" data-act="track-new">Add track</button></div>':''}</div></section>`}
 
+let tSort={k:'',d:1};try{tSort={...tSort,...JSON.parse(localStorage.getItem('bbtsort')||'{}')}}catch(e){}
 let tShow={released:true,upcoming:true,produced:false,demo:false,idea:false,other:false};try{tShow={...tShow,...JSON.parse(localStorage.getItem('bbtshow')||'{}')}}catch(e){}
 function vTracks(){
  const grp=t=>['released','upcoming','produced','demo','idea'].includes(t.status)?t.status:'other';
  const GO=['released','upcoming','produced','demo','idea','other'];
  const all=[...S.tracks].sort((a,b)=>grp(a)===grp(b)?(grp(a)==='upcoming'?(a.release||'').localeCompare(b.release||''):byRel(a,b)||a.title.localeCompare(b.title)):GO.indexOf(grp(a))-GO.indexOf(grp(b)));
  const ts=all.filter(t=>tShow[grp(t)]);
+ if(tSort.k){const key={title:t=>t.title.toLowerCase(),status:t=>GO.indexOf(grp(t)),release:t=>t.release||'',producer:t=>(t.producer||'').toLowerCase(),streams:t=>roll(t).streams,lifetime:t=>{const r=roll(t);return r.f?r.f[1]:0},licences:t=>licOf(t.id).length}[tSort.k];
+  if(key){const emp=v=>tSort.k!=='status'&&(v===''||v===0);const dec=ts.map(t=>[key(t),t]);dec.sort((a,b)=>{const x=a[0],y=b[0];if(emp(x)!==emp(y))return emp(x)?1:-1;return(x<y?-1:x>y?1:0)*tSort.d||a[1].title.localeCompare(b[1].title)});ts.splice(0,ts.length,...dec.map(z=>z[1]))}}
+ const th=(k,l,num)=>`<th${num?' class="num"':''} aria-sort="${tSort.k===k?(tSort.d>0?'ascending':'descending'):'none'}"><button class="sortbtn" data-tsort="${k}">${l}${tSort.k===k?(tSort.d>0?' ▲':' ▼'):''}</button></th>`;
  const cnt=k=>all.filter(t=>grp(t)===k).length;
  const rows=ts.map(t=>{const r=roll(t);return`<tr><td><a href="#track-${esc(t.id)}">${esc(t.title)}</a></td><td>${esc(t.status||'')}</td><td>${D(t.release)}</td><td>${esc(t.producer||'')}</td>
  <td class="num">${N(r.streams)}</td><td class="num">${r.f?M(r.f[1]):'—'}</td><td>${licOf(t.id).map(l=>`<span class="tag ${l.status==='pending'?'warn':'ok'}">${esc(l.type||'Licence')}</span>`).join('')||'<span class="tag warn">None on file</span>'}</td></tr>`}).join('');
  return`<section class="band"><div class="wrap"><div class="head"><h1>Tracks</h1>${S.canEdit?'<button class="pri" data-act="track-new">Add track</button>':''}</div>
  <div class="chk" style="margin:0 0 14px;font-size:15px">${GO.filter(k=>k!=='other'||cnt(k)).map(k=>`<label><input type="checkbox" data-tshow="${k}" ${tShow[k]?'checked':''}> ${{released:'Released',upcoming:'Upcoming',produced:'Produced',demo:'Demos',idea:'Ideas',other:'Other, not scheduled'}[k]} <span class="small">(${cnt(k)})</span></label>`).join('')}</div>
- ${ts.length?`<table class="stack"><thead><tr><th>Track</th><th>Status</th><th>Released</th><th>Producer</th><th class="num">Streams</th><th class="num">Lifetime</th><th>Licences</th></tr></thead><tbody>${rows}</tbody></table>`:`<p class="empty">${all.length?'No tracks match these filters.':'No tracks yet.'}</p>`}
+ ${ts.length?`<table class="stack"><thead><tr>${th('title','Track')}${th('status','Status')}${th('release','Released')}${th('producer','Producer')}${th('streams','Streams',1)}${th('lifetime','Lifetime',1)}${th('licences','Licences')}</tr></thead><tbody>${rows}</tbody></table>`:`<p class="empty">${all.length?'No tracks match these filters.':'No tracks yet.'}</p>`}
  </div></section>`}
 
 function vTrack(id){
@@ -489,6 +494,7 @@ const ARM=new Set(['file-del','mdel','import-go']);
 let fileTarget=null;
 document.addEventListener('click',e=>{
  const c=e.target.closest('[data-cur]');if(c){cur=c.dataset.cur;try{localStorage.setItem('bbcur',cur)}catch(x){}render();return}
+ const so=e.target.closest('[data-tsort]');if(so){const k=so.dataset.tsort;const d0=['streams','lifetime','licences','release'].includes(k)?-1:1;tSort=tSort.k!==k?{k,d:d0}:tSort.d===d0?{k,d:-d0}:{k:'',d:1};try{localStorage.setItem('bbtsort',JSON.stringify(tSort))}catch(x){}render();return}
  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;if(!ACT[a])return;if(b.tagName==='A')e.preventDefault();
  if(ARM.has(a)&&!b.dataset.armed){b.dataset.armed='1';b.dataset.txt=b.textContent;b.textContent='Confirm';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent=b.dataset.txt}},4000);return}
  ACT[a](b)});
