@@ -146,7 +146,8 @@ const D=s=>{if(!s)return'—';const d=new Date(s+'T00:00:00');return isNaN(d)?es
 const ms=t=>t.masterShare===undefined||t.masterShare===''||t.masterShare===null?100:+t.masterShare;
 const snapsOf=id=>S.snapshots.filter(s=>s.trackId===id).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
 const latest=id=>{const a=snapsOf(id);return a[a.length-1]};
-const perDay=s=>!s?0:(s.last7!==undefined&&s.last7!==''&&s.last7!==null)?(+s.last7)/7:(+s.perDay||0);
+const has=v=>v!==undefined&&v!==''&&v!==null;
+const perDay=s=>!s?0:has(s.last7)?(+s.last7)/7:has(s.last28)?(+s.last28)/(+s.windowDays||28):(+s.perDay||0);
 const HL=t=>[+t.hlLow||90,+t.hlLikely||150,+t.hlHigh||270];
 const fc=(t,s)=>{if(!s)return null;const d=perDay(s);return HL(t).map(h=>(+s.streams||0)+d*h/0.693)};
 /* ---- actuals: DistroKid earnings by sale month vs Spotify streams in the same month ---- */
@@ -274,8 +275,8 @@ function vTrack(id){
  <p class="small">Forecast: daily streams halve every ${h[0]} / ${h[1]} / ${h[2]} days (low / likely / high). ${tags(flags(t,r))}</p>
  </div></section>
  <section class="band"><div class="wrap"><h2>Streams over time</h2>${sn.length?`<div class="fig"><svg id="tchart" role="img" aria-label="Streams to date and forecast lifetime at each snapshot"></svg></div><div class="legend"><span><i style="background:var(--acc)"></i>Streams to date</span><span><i style="background:var(--teal)"></i>Likely lifetime forecast at that date</span></div>`:'<p class="empty">No snapshots yet.</p>'}
- ${sn.length?`<div class="scroll" style="margin-top:16px"><table><thead><tr><th>Date</th><th class="num">Streams</th><th class="num">Last 7 days</th><th class="num">Per day</th><th class="num">Listeners</th><th class="num">Saves</th><th class="num">Likely lifetime</th>${E?'<th></th>':''}</tr></thead><tbody>
- ${sn.map(s=>`<tr><td>${D(s.date)}</td><td class="num">${N(s.streams)}</td><td class="num">${s.last7!==undefined&&s.last7!==''?N(s.last7):'—'}</td><td class="num">${N(perDay(s))}</td><td class="num">${s.listeners?N(s.listeners):'—'}</td><td class="num">${s.saves?N(s.saves):'—'}</td><td class="num">${M(fc(t,s)[1])}</td>${E?`<td><button class="sm" data-act="snap-edit" data-id="${esc(s.id)}">Edit</button></td>`:''}</tr>`).join('')}</tbody></table></div>`:''}</div></section>
+ ${sn.length?`<div class="scroll" style="margin-top:16px"><table><thead><tr><th>Date</th><th class="num">Streams</th><th class="num">Recent streams</th><th class="num">Per day</th><th class="num">Listeners</th><th class="num">Saves</th><th class="num">Likely lifetime</th>${E?'<th></th>':''}</tr></thead><tbody>
+ ${sn.map(s=>`<tr><td>${D(s.date)}</td><td class="num">${N(s.streams)}</td><td class="num">${has(s.last7)?N(s.last7)+' <span class="small">7d</span>':has(s.last28)?N(s.last28)+' <span class="small">'+(+s.windowDays||28)+'d</span>':'—'}</td><td class="num">${N(perDay(s))}</td><td class="num">${s.listeners?N(s.listeners):'—'}</td><td class="num">${s.saves?N(s.saves):'—'}</td><td class="num">${M(fc(t,s)[1])}</td>${E?`<td><button class="sm" data-act="snap-edit" data-id="${esc(s.id)}">Edit</button></td>`:''}</tr>`).join('')}</tbody></table></div>`:''}</div></section>
  ${monthTable(t,r)}
  <section class="band"><div class="wrap"><div class="head"><h2>Licences &amp; agreements</h2>${E?`<button data-act="lic-new" data-track="${esc(id)}">Add licence</button>`:''}</div>
  ${ls.length?`<div class="cards">${lic}</div>`:'<p class="empty">No licence on file for this track.</p>'}
@@ -351,7 +352,7 @@ function vMoney(){
 function vUpdate(){
  const ts=S.tracks.filter(t=>t.status==='released').sort(byRel);
  if(!S.canEdit)return`<section class="band"><div class="wrap"><h1>Weekly update</h1><p class="sub">Only editors can add snapshots.</p></div></section>`;
- return`<section class="band"><div class="wrap"><h1>Stream updates</h1><p class="sub">Weekly: copy each track's numbers from Spotify for Artists: lifetime streams, listeners and saves from the lifetime view, and streams from the last-7-days view. Leave a row blank to skip it. The forecast uses last 7 days ÷ 7 as the current daily rate.</p>
+ return`<section class="band"><div class="wrap"><h1>Stream updates</h1><p class="sub">Weekly: copy each track's numbers from Spotify for Artists: lifetime streams, listeners and saves from the lifetime view, and streams from the last-7-days view. Leave a row blank to skip it. The forecast uses the most recent window as the current daily rate (last 7 days ÷ 7, or last 28 days ÷ 28 for monthly updates).</p>
  <form id="upd" class="upd"><label style="max-width:220px;margin:18px 0">Snapshot date<input type="date" name="date" value="${today()}" required></label>
  <div class="scroll"><table><thead><tr><th>Track</th><th>Lifetime streams</th><th>Listeners</th><th>Saves</th><th>Streams, last 7 days</th></tr></thead><tbody>
  ${ts.map(t=>{const s=latest(t.id);return`<tr><td>${esc(t.title)}<br><span class="small">Last: ${s?N(s.streams)+' on '+D(s.date):'none'}</span></td>${['streams','listeners','saves','last7'].map(k=>`<td><input type="number" inputmode="numeric" min="0" step="1" name="${k}__${esc(t.id)}" aria-label="${esc(t.title)} ${k}"></td>`).join('')}</tr>`}).join('')}
