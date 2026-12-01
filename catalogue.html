@@ -232,12 +232,16 @@ function vOverview(){
 
 function emptyCat(){return`<section class="band"><div class="wrap"><h1>No tracks yet</h1><p class="sub">Add a track to start the catalogue.</p>${S.canEdit?'<div class="acts"><button class="pri" data-act="track-new">Add track</button></div>':''}</div></section>`}
 
+let tShow={released:true,upcoming:true};try{tShow={...tShow,...JSON.parse(localStorage.getItem('bbtshow')||'{}')}}catch(e){}
 function vTracks(){
- const ts=[...S.tracks].sort(byRel);
+ const all=[...S.tracks].sort(byRel),isRel=t=>t.status==='released';
+ const ts=all.filter(t=>isRel(t)?tShow.released:tShow.upcoming);
+ const cnt=k=>all.filter(t=>k==='released'?isRel(t):!isRel(t)).length;
  const rows=ts.map(t=>{const r=roll(t);return`<tr><td><a href="#track-${esc(t.id)}">${esc(t.title)}</a></td><td>${esc(t.status||'')}</td><td>${D(t.release)}</td><td>${esc(t.producer||'')}</td>
  <td class="num">${N(r.streams)}</td><td class="num">${r.f?M(r.f[1]):'—'}</td><td>${licOf(t.id).map(l=>`<span class="tag ${l.status==='pending'?'warn':'ok'}">${esc(l.type||'Licence')}</span>`).join('')||'<span class="tag warn">None on file</span>'}</td></tr>`}).join('');
  return`<section class="band"><div class="wrap"><div class="head"><h1>Tracks</h1>${S.canEdit?'<button class="pri" data-act="track-new">Add track</button>':''}</div>
- ${ts.length?`<table class="stack"><thead><tr><th>Track</th><th>Status</th><th>Released</th><th>Producer</th><th class="num">Streams</th><th class="num">Lifetime</th><th>Licences</th></tr></thead><tbody>${rows}</tbody></table>`:'<p class="empty">No tracks yet.</p>'}
+ <div class="chk" style="margin:0 0 14px;font-size:15px">${['released','upcoming'].map(k=>`<label><input type="checkbox" data-tshow="${k}" ${tShow[k]?'checked':''}> ${k==='released'?'Released':'Upcoming'} <span class="small">(${cnt(k)})</span></label>`).join('')}</div>
+ ${ts.length?`<table class="stack"><thead><tr><th>Track</th><th>Status</th><th>Released</th><th>Producer</th><th class="num">Streams</th><th class="num">Lifetime</th><th>Licences</th></tr></thead><tbody>${rows}</tbody></table>`:`<p class="empty">${all.length?'No tracks match these filters.':'No tracks yet.'}</p>`}
  </div></section>`}
 
 function vTrack(id){
@@ -480,7 +484,8 @@ document.addEventListener('click',e=>{
  ACT[a](b)});
 document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeM()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeM()});
-document.addEventListener('change',e=>{if(e.target.id==='mFilter'){mFilter=e.target.value;render()}});
+document.addEventListener('change',e=>{if(e.target.id==='mFilter'){mFilter=e.target.value;render()}
+ if(e.target.dataset&&e.target.dataset.tshow){tShow[e.target.dataset.tshow]=e.target.checked;try{localStorage.setItem('bbtshow',JSON.stringify(tShow))}catch(x){}render()}});
 document.getElementById('fileIn').addEventListener('change',async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length||!S.assets||!fileTarget)return;
  for(const f of fs){toast('Uploading '+f.name+'…');try{if(f.size>25*1024*1024)throw new Error('files over 25 MB: add a link instead');
   const path='ledger/'+(fileTarget.trackId||'general')+'/'+Date.now()+'-'+f.name.replace(/[^\w.\-]+/g,'_');const r=ref(st,path);
