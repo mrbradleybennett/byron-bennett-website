@@ -110,7 +110,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, doc, setDoc, deleteDoc, getDoc, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
 {
 const app=initializeApp({
@@ -126,6 +126,8 @@ const auth=getAuth(app),fs=getFirestore(app);let st=null;try{st=getStorage(app)}
 const cref=c=>collection(fs,'ledger','main',c),dref=(c,id)=>doc(fs,'ledger','main',c,id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeUrl=u=>/^https:\/\//i.test(String(u||''))?String(u):'';
+const fileLink=f=>f.chunks?`<a href="#" data-act="file-open" data-id="${esc(f.id)}">${esc(f.name)}</a>`:safeUrl(f.url)?`<a href="${esc(safeUrl(f.url))}" target="_blank" rel="noopener">${esc(f.name)}</a>`:esc(f.name);
+const upBox=(attr,id)=>`<label class="btn sm" style="min-height:34px;padding:0 10px;font-size:14px">Upload file<input type="file" multiple hidden ${attr}="${esc(id)}"></label>`;
 const COLS=['tracks','licences','costs','revenue','snapshots','files','monthly'];
 const S={tracks:[],licences:[],costs:[],revenue:[],snapshots:[],files:[],monthly:[],rates:{ratePerM:4000,usdAud:1.432,eurAud:1.61},loaded:new Set(),db:null,assets:null,canEdit:false,ready:false};
 let cur='AUD';try{cur=localStorage.getItem('bbcur')||'AUD'}catch(e){}
@@ -255,8 +257,8 @@ function vTrack(id){
  <dt>Exclusive</dt><dd>${esc(l.exclusive||'—')}</dd><dt>Limits</dt><dd>${esc(l.limits||(+l.cap?N(l.cap)+' monetised streams':'None stated'))}</dd><dt>Cancel window</dt><dd>${l.cancelEnds?D(l.cancelEnds):'None'}</dd><dt>Master to others</dt><dd>${l.masterToProducer!==''&&l.masterToProducer!==undefined?esc(l.masterToProducer)+'%':'—'}</dd>
  <dt>Publishing</dt><dd>${esc(l.publishing||'—')}</dd><dt>Covers</dt><dd>${(l.trackIds||[]).map(x=>esc(tname(x))).join(', ')}</dd></dl>
  ${l.notes?`<p class="small" style="white-space:pre-wrap">${esc(l.notes)}</p>`:''}
- <ul class="files">${fs.map(f=>`<li>${safeUrl(f.url)?`<a href="${esc(safeUrl(f.url))}" target="_blank" rel="noopener">${esc(f.name)}</a>`:esc(f.name)}<span class="small">${D(f.uploaded)}</span>${E?`<button class="sm danger" data-act="file-del" data-id="${esc(f.id)}">Remove</button>`:''}</li>`).join('')||'<li class="small">No files attached</li>'}</ul>
- ${E?`<div class="acts">${S.assets?`<button class="sm" data-act="file-add" data-lic="${esc(l.id)}">Upload file</button>`:''}<button class="sm" data-act="link-add" data-lic="${esc(l.id)}">Add link</button><button class="sm" data-act="lic-edit" data-id="${esc(l.id)}">Edit</button></div>`:''}</div>`}).join('');
+ <ul class="files">${fs.map(f=>`<li>${fileLink(f)}<span class="small">${D(f.uploaded)}</span>${E?`<button class="sm danger" data-act="file-del" data-id="${esc(f.id)}">Remove</button>`:''}</li>`).join('')||'<li class="small">No files attached</li>'}</ul>
+ ${E?`<div class="acts">${S.assets?upBox('data-up-lic',l.id):''}<button class="sm" data-act="link-add" data-lic="${esc(l.id)}">Add link</button><button class="sm" data-act="lic-edit" data-id="${esc(l.id)}">Edit</button></div>`:''}</div>`}).join('');
  const tf=S.files.filter(f=>f.trackId===id&&!f.licenceId);
  return`<section class="band"><div class="wrap"><p style="margin:0 0 10px"><a href="#tracks">← All tracks</a></p>
  <div class="head"><div><h1>${esc(t.title)}</h1><p class="sub">${esc(t.status||'')} · ${D(t.release)}${t.producer?' · '+esc(t.producer):''} · Byron owns ${ms(t)}% of the master</p></div>
@@ -277,7 +279,7 @@ function vTrack(id){
  ${monthTable(t,r)}
  <section class="band"><div class="wrap"><div class="head"><h2>Licences &amp; agreements</h2>${E?`<button data-act="lic-new" data-track="${esc(id)}">Add licence</button>`:''}</div>
  ${ls.length?`<div class="cards">${lic}</div>`:'<p class="empty">No licence on file for this track.</p>'}
- ${tf.length||E?`<h3 style="margin-top:20px">Other files</h3><ul class="files">${tf.map(f=>`<li>${safeUrl(f.url)?`<a href="${esc(safeUrl(f.url))}" target="_blank" rel="noopener">${esc(f.name)}</a>`:esc(f.name)}<span class="small">${D(f.uploaded)}</span>${E?`<button class="sm danger" data-act="file-del" data-id="${esc(f.id)}">Remove</button>`:''}</li>`).join('')||'<li class="small">None</li>'}</ul>${E?`<div class="acts">${S.assets?`<button class="sm" data-act="file-add" data-track="${esc(id)}">Upload file</button>`:''}<button class="sm" data-act="link-add" data-track="${esc(id)}">Add link</button></div>`:''}`:''}
+ ${tf.length||E?`<h3 style="margin-top:20px">Other files</h3><ul class="files">${tf.map(f=>`<li>${fileLink(f)}<span class="small">${D(f.uploaded)}</span>${E?`<button class="sm danger" data-act="file-del" data-id="${esc(f.id)}">Remove</button>`:''}</li>`).join('')||'<li class="small">None</li>'}</ul>${E?`<div class="acts">${S.assets?upBox('data-up-track',id):''}<button class="sm" data-act="link-add" data-track="${esc(id)}">Add link</button></div>`:''}`:''}
  </div></section>
  <section class="band"><div class="wrap"><div class="head"><h2>Costs</h2>${E?`<button data-act="cost-new" data-track="${esc(id)}">Add cost</button>`:''}</div>${ledger(cs,'cost',false)}</div></section>
  <section class="band"><div class="wrap"><div class="head"><h2>Revenue received</h2>${E?`<button data-act="rev-new" data-track="${esc(id)}">Add revenue</button>`:''}</div>${ledger(rv,'rev',false)}</div></section>
@@ -463,7 +465,7 @@ const ACT={
  'snap-new':b=>openForm('Add snapshot',SF,{},v=>put('snapshots',b.dataset.track+'_'+v.date,{...v,trackId:b.dataset.track})),
  'snap-edit':b=>{const s=S.snapshots.find(x=>x.id===b.dataset.id);openForm('Edit snapshot',SF,s,v=>put('snapshots',s.id,{...s,...v}),()=>del('snapshots',s.id))},
  'file-add':b=>{fileTarget={licenceId:b.dataset.lic||'',trackId:b.dataset.track||(S.licences.find(l=>l.id===b.dataset.lic)||{trackIds:['']}).trackIds[0]||''};document.getElementById('fileIn').click()},
- 'file-del':async b=>{const f=S.files.find(x=>x.id===b.dataset.id);if(!f)return;try{if(st&&f.path)await deleteObject(ref(st,f.path)).catch(()=>{});await del('files',f.id);toast('File removed')}catch(e){toast('Could not remove: '+e.message)}},
+ 'file-del':async b=>{const f=S.files.find(x=>x.id===b.dataset.id);if(!f)return;try{if(st&&f.path)await deleteObject(ref(st,f.path)).catch(()=>{});for(let i=0;i<(f.chunks||0);i++)await del('filedata',f.id+'_'+i).catch(()=>{});await del('files',f.id);toast('File removed')}catch(e){toast('Could not remove: '+e.message)}},
  'link-add':b=>{const tgt={licenceId:b.dataset.lic||'',trackId:b.dataset.track||(S.licences.find(l=>l.id===b.dataset.lic)||{trackIds:['']}).trackIds[0]||''};
   openForm('Add a link to a file',[{k:'name',l:'Name',req:1},{k:'url',l:'Link (Google Drive, Dropbox…), starting https://',t:'url',req:1}],{},async v=>{if(!safeUrl(v.url))throw new Error('The link must start with https://');await put('files',newId('files'),{...tgt,name:v.name,url:v.url,uploaded:today()})})},
  'signin':async()=>{try{await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){gate(e.code==='auth/unauthorized-domain'?"This web address isn't on Firebase's list of allowed domains yet. Add it under Authentication → Settings → Authorized domains.":e.code==='auth/popup-closed-by-user'?'':"Sign-in didn't work: "+(e.message||e.code))}},
@@ -474,6 +476,11 @@ const ACT={
  'dk-cancel':()=>{dkPending=null;render()},
  'import-pick':()=>document.getElementById('importIn').click(),
  'import-go':importGo,
+ 'file-open':async b=>{const f=S.files.find(x=>x.id===b.dataset.id);if(!f)return;const w=window.open('','_blank');
+  try{let s='';for(let i=0;i<f.chunks;i++){const d=await getDoc(dref('filedata',f.id+'_'+i));if(!d.exists())throw new Error('part '+(i+1)+' missing');s+=d.data().d}
+   const bin=atob(s),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+   const url=URL.createObjectURL(new Blob([u8],{type:f.type||'application/pdf'}));if(w)w.location.href=url;else location.href=url}
+  catch(e){if(w)w.close();toast('Could not open: '+e.message)}},
  'close':closeM,
  'mdel':async()=>{const d=document.getElementById('dlg')._del;if(!d)return;try{await d();closeM();toast('Deleted')}catch(e){toast('Delete failed: '+e.message)}}
 };
@@ -488,12 +495,16 @@ document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeM()});
 document.addEventListener('change',e=>{if(e.target.id==='mFilter'){mFilter=e.target.value;render()}
  if(e.target.dataset&&e.target.dataset.tshow){tShow[e.target.dataset.tshow]=e.target.checked;try{localStorage.setItem('bbtshow',JSON.stringify(tShow))}catch(x){}render()}});
-document.getElementById('fileIn').addEventListener('change',async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length||!S.assets||!fileTarget)return;
- for(const f of fs){toast('Uploading '+f.name+'…');try{if(f.size>25*1024*1024)throw new Error('files over 25 MB: add a link instead');
-  const path='ledger/'+(fileTarget.trackId||'general')+'/'+Date.now()+'-'+f.name.replace(/[^\w.\-]+/g,'_');const r=ref(st,path);
-  await uploadBytes(r,f,{contentType:f.type||'application/octet-stream'});const url=await getDownloadURL(r);
-  await put('files',newId('files'),{...fileTarget,name:f.name,path,url,size:f.size,type:f.type,uploaded:today()});toast('Attached '+f.name)}
-  catch(err){toast(err&&err.code==='storage/unauthorized'?"Upload refused: the Storage rules don't allow it yet":err&&/billing|bucket|not.found|no.default/i.test(err.message||'')?'Firebase Storage isn\'t set up for this project: use Add link instead':'Upload failed: '+(err&&err.message||err))}}});
+async function uploadFiles(fs,target){
+ for(const f of fs){toast('Uploading '+f.name+'…');try{if(f.size>5*1024*1024)throw new Error('files over 5 MB: add a link instead');
+  const b64=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=()=>rej(r.error);r.readAsDataURL(f)});
+  const id=newId('files'),CH=700000,n=Math.max(1,Math.ceil(b64.length/CH));
+  for(let k=0;k<n;k++)await put('filedata',id+'_'+k,{d:b64.slice(k*CH,(k+1)*CH)});
+  await put('files',id,{...target,name:f.name,chunks:n,size:f.size,type:f.type||'application/pdf',uploaded:today()});toast('Attached '+f.name)}
+  catch(err){toast('Upload failed: '+(err&&err.message||err))}}}
+document.addEventListener('change',e=>{const el=e.target;if(!el.matches||!el.matches('input[data-up-lic],input[data-up-track]'))return;
+ const fs=[...el.files];el.value='';if(!fs.length)return;const lic=el.dataset.upLic||'';
+ const tid=el.dataset.upTrack||(S.licences.find(l=>l.id===lic)||{trackIds:['']}).trackIds[0]||'';uploadFiles(fs,{licenceId:lic,trackId:tid})});
 document.addEventListener('submit',async e=>{
  if(e.target.id==='upd'){e.preventDefault();const fd=new FormData(e.target),date=fd.get('date');const by={};
   for(const [k,v] of fd.entries()){if(k==='date'||v==='')continue;const [f,id]=k.split('__');(by[id]=by[id]||{})[f]=+v}
@@ -534,7 +545,7 @@ let unsubs=[];
 onAuthStateChanged(auth,user=>{unsubs.forEach(u=>u());unsubs=[];S.loaded.clear();
  const who=document.getElementById('who'),ob=document.getElementById('outBtn');
  if(!user||user.isAnonymous){who.textContent='';ob.hidden=true;gate('');return}
- who.textContent=user.email;ob.hidden=false;S.canEdit=true;S.assets=!!st;S.ready=true;render();
+ who.textContent=user.email;ob.hidden=false;S.canEdit=true;S.assets=true;S.ready=true;render();
  const timer=setTimeout(()=>{if(S.loaded.size<COLS.length)note('The database is taking a while to answer, so these figures may be out of date.')},10000);
  let denied=false;const fail=e=>{clearTimeout(timer);if(e.code==='permission-denied'){if(!denied){denied=true;unsubs.forEach(u=>u());unsubs=[];gate('Signed in as '+user.email+", but this account doesn't have access to the catalogue. Sign out and use the admin account, or add this email to the Firestore rules.")}}else note('Could not load the catalogue: '+e.message)};
  for(const c of COLS)unsubs.push(onSnapshot(cref(c),q=>{S[c]=q.docs.map(d=>({id:d.id,...d.data()}));if(!q.metadata.fromCache){S.loaded.add(c);if(S.loaded.size===COLS.length){clearTimeout(timer);note('')}}render()},fail));
