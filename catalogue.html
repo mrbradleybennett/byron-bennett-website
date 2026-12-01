@@ -105,6 +105,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 <div id="modal" role="dialog" aria-modal="true"><div class="dlg" id="dlg"></div></div>
 <input type="file" id="fileIn" multiple hidden>
 <input type="file" id="importIn" accept="application/json,.json" hidden>
+<input type="file" id="dkIn" accept=".tsv,.csv,.txt,text/plain,text/csv" hidden>
 <div id="toast" role="status"></div>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -129,7 +130,7 @@ const COLS=['tracks','licences','costs','revenue','snapshots','files'];
 const S={tracks:[],licences:[],costs:[],revenue:[],snapshots:[],files:[],rates:{ratePerM:4000,usdAud:1.432,eurAud:1.61},loaded:new Set(),db:null,assets:null,canEdit:false,ready:false};
 let cur='AUD';try{cur=localStorage.getItem('bbcur')||'AUD'}catch(e){}
 const COSTCAT=['Beat licence','Production','Mixing & mastering','Artwork','Video','Ads & marketing','Distribution','Legal','Travel','Other'];
-const REVSRC=['DistroKid (streaming)','APRA AMCOS','Sync','Live','Merch','Other'];
+const REVSRC=['DistroKid (streaming)','DistroKid withdrawal','APRA AMCOS','Sync','Live','Merch','Other'];
 const today=()=>new Date().toISOString().slice(0,10);
 const R=()=>S.rates;
 const toAUD=(a,c)=>{a=+a||0;return c==='USD'?a*R().usdAud:c==='EUR'?a*R().eurAud:a};
@@ -149,11 +150,12 @@ const fc=(t,s)=>{if(!s)return null;const d=perDay(s);return HL(t).map(h=>(+s.str
 const psAUD=t=>R().ratePerM/1e6*R().usdAud*ms(t)/100;
 const licOf=id=>S.licences.filter(l=>(l.trackIds||[]).includes(id));
 const sumAUD=a=>a.reduce((x,c)=>x+toAUD(c.amount,c.currency),0);
+const earnRev=a=>a.filter(r=>r.source!=='DistroKid withdrawal');
 const tname=id=>{const t=S.tracks.find(t=>t.id===id);return t?t.title:id?id:'Catalogue-wide'};
 const byRel=(a,b)=>(b.release||'').localeCompare(a.release||'');
 function roll(t){const s=latest(t.id),f=fc(t,s),ps=psAUD(t);
  const cs=S.costs.filter(c=>c.trackId===t.id);const paid=sumAUD(cs.filter(c=>c.status!=='committed')),com=sumAUD(cs.filter(c=>c.status==='committed'));
- const rev=sumAUD(S.revenue.filter(r=>r.trackId===t.id));const streams=s?+s.streams||0:0;const est=streams*ps;
+ const rev=sumAUD(earnRev(S.revenue.filter(r=>r.trackId===t.id)));const streams=s?+s.streams||0:0;const est=streams*ps;
  return{t,s,f,streams,day:perDay(s),est,rev,paid,com,profit:est-paid,fRev:f?f.map(x=>x*ps):null,fProfit:(f?f[1]*ps:est)-paid-com}}
 function flags(t,r){const out=[];const ls=licOf(t.id);
  if(t.status!=='upcoming'&&!ls.length)out.push(['warn','No licence on file']);
@@ -171,7 +173,8 @@ function vOverview(){
  const rs=ts.map(roll).filter(r=>r.s).sort((a,b)=>(b.f?b.f[1]:0)-(a.f?a.f[1]:0));
  const tot=k=>rs.reduce((a,r)=>a+(typeof k==='function'?k(r):r[k]),0);
  const gen=S.costs.filter(c=>!c.trackId);const genPaid=sumAUD(gen.filter(c=>c.status!=='committed')),genCom=sumAUD(gen.filter(c=>c.status==='committed'));
- const genRev=sumAUD(S.revenue.filter(r=>!r.trackId));
+ const genRev=sumAUD(earnRev(S.revenue.filter(r=>!r.trackId)));
+ const dk=S.revenue.filter(r=>r.dkPlays>0),dkRate=dk.length?dk.reduce((a,r)=>a+(+r.amount||0),0)/dk.reduce((a,r)=>a+(+r.dkPlays||0),0)*1e6:0;
  const allPaid=sumAUD(S.costs.filter(c=>c.status!=='committed')),allCom=sumAUD(S.costs.filter(c=>c.status==='committed'));
  const L=[0,1,2].map(i=>tot(r=>r.f?r.f[i]:r.streams));
  const est=tot('est'),fRev=tot(r=>r.fRev?r.fRev[1]:r.est);
@@ -190,7 +193,7 @@ function vOverview(){
  for(const t of S.tracks.filter(t=>t.status==='upcoming'))attn.push(`<li><a href="#track-${esc(t.id)}">${esc(t.title)}</a> — releases ${D(t.release)}${tags(flags(t,roll(t)).filter(f=>f[0]==='warn'))}</li>`);
  return`<section class="band"><div class="wrap">
  <h1>${M(L[1])} lifetime streams forecast across ${rs.length} tracks</h1>
- <p class="sub">Likely case from the latest snapshot (${D(last)}), range ${M(L[0])}–${M(L[2])}. Income at US$${N(R().ratePerM)} per 1M streams, after the share of each master Byron doesn't own, before publishing.</p>
+ <p class="sub">Likely case from the latest snapshot (${D(last)}), range ${M(L[0])}–${M(L[2])}. Income at US$${N(R().ratePerM)} per 1M streams, after the share of each master Byron doesn't own, before publishing.${dkRate?` DistroKid reports so far pay US$${N(dkRate)} per 1M plays.`:''}</p>
  <div class="kpis">
  <div class="kpi"><b>${M(tot('streams'))}</b><span>Streams to date</span></div>
  <div class="kpi"><b>${N(tot('day'))}</b><span>Streams a day now</span></div>
@@ -207,7 +210,7 @@ function vOverview(){
  ${genRev||gen.length?`<tr><td>Catalogue-wide costs &amp; revenue</td><td></td><td></td><td></td><td></td><td></td><td class="num">${genRev?money(genRev):'—'}</td><td class="num">${money(genPaid)}</td><td class="num neg">${money(-genPaid)}</td><td class="num neg">${money(-genPaid-genCom)}</td></tr>`:''}
  <tr class="tot"><td>Total</td><td></td><td class="num">${N(tot('streams'))}</td><td class="num">${N(tot('day'))}</td><td class="num">${M(L[1])}</td><td class="num">${money(est)}</td><td class="num">${money(tot('rev')+genRev)}</td><td class="num">${money(allPaid)}</td><td class="num">${money(est-allPaid)}</td><td class="num">${money(fRev-allPaid-allCom)}</td></tr>
  </tbody></table></div>
- <p class="small">“Earned (est.)” is streams × the rate; “Recorded” is what you've logged from statements, which lag by a few months. Lifetime profit takes off committed costs too.</p></div></section>
+ <p class="small">“Earned (est.)” is streams × the rate; “Recorded” is earnings logged from DistroKid reports and other statements, which lag by a few months. DistroKid withdrawals are cash transfers, so they're listed under Costs &amp; revenue but not counted here. Lifetime profit takes off committed costs too.</p></div></section>
  ${attn.length?`<section class="band"><div class="wrap"><h2>Needs attention</h2><ul class="att">${attn.join('')}</ul></div></section>`:''}`}
 
 function emptyCat(){return`<section class="band"><div class="wrap"><h1>No tracks yet</h1><p class="sub">Add a track to start the catalogue.</p>${S.canEdit?'<div class="acts"><button class="pri" data-act="track-new">Add track</button></div>':''}</div></section>`}
@@ -278,7 +281,27 @@ function vLicences(){
  return`<section class="band"><div class="wrap"><div class="head"><div><h1>Licences &amp; splits</h1><p class="sub">Every beat licence, producer and remix agreement, with each track's master and publishing splits and the usage limits that apply.</p></div>${E?'<button class="pri" data-act="lic-new">Add licence</button>':''}</div>
  <div class="scroll"><table class="stack"><thead><tr><th>Track</th><th>Beat &amp; producer</th><th>Licence</th><th>Limits</th><th>Master split</th><th>Publishing</th><th>Cancel window</th><th class="num">Fee</th><th class="num">Files</th></tr></thead><tbody>${rows}</tbody></table></div>
  <p class="small">Superseded licences are hidden here; they stay on each track's page.</p></div></section>`}
-let mFilter='';
+let mFilter='',dkPending=null;
+function parseDK(txt,label){
+ const lines=txt.replace(/\r/g,'').split('\n').filter(l=>l.trim());if(lines.length<2)throw new Error('no rows found');
+ const delim=(lines[0].match(/\t/g)||[]).length>=(lines[0].match(/,/g)||[]).length?'\t':',';
+ const split=l=>{if(delim==='\t')return l.split('\t');const o=[];let c='',q=false;for(const ch of l){if(ch==='"'){q=!q}else if(ch===','&&!q){o.push(c);c=''}else c+=ch}o.push(c);return o};
+ const H=split(lines[0]).map(h=>h.trim().toLowerCase());const col=(...ns)=>H.findIndex(h=>ns.some(n=>h===n||h.startsWith(n)));
+ const iM=col('sale month'),iI=col('isrc'),iE=col('earnings (usd)','earnings'),iQ=col('quantity'),iT=col('title'),iS=col('store');
+ if(iM<0||iE<0)throw new Error('expected DistroKid columns "Sale Month" and "Earnings (USD)"');
+ const isrcMap={};for(const t of S.tracks){for(const x of [t.isrc,...String(t.notes||'').match(/\b[A-Z]{2}[A-Z0-9]{3}\d{7}\b/g)||[]])if(x)isrcMap[String(x).trim().toUpperCase()]=t.id}
+ const agg={};let n=0;
+ for(const l of lines.slice(1)){const c=split(l);const m=(c[iM]||'').trim().slice(0,7);if(!/^\d{4}-\d\d$/.test(m))continue;
+  const isrc=(iI>=0?c[iI]:'').trim().toUpperCase()||'NOISRC';const k=isrc+'_'+m;
+  const a=agg[k]=agg[k]||{isrc,month:m,title:iT>=0?(c[iT]||'').trim():'',earn:0,plays:0,stores:new Set()};
+  a.earn+=parseFloat(c[iE])||0;a.plays+=parseFloat(iQ>=0?c[iQ]:0)||0;if(iS>=0)a.stores.add((c[iS]||'').trim());n++}
+ const rows=Object.values(agg).map(a=>({...a,trackId:isrcMap[a.isrc]||''}));if(!rows.length)throw new Error('no dated rows found');
+ const tot=rows.reduce((x,r)=>x+r.earn,0),un=rows.filter(r=>!r.trackId);const months=[...new Set(rows.map(r=>r.month))].sort();
+ dkPending={rows,summary:`${label}: ${N(n)} lines, ${months[0]} to ${months[months.length-1]}, US$${tot.toLocaleString('en-AU',{maximumFractionDigits:2})} across ${rows.length} track-months.${un.length?' '+un.length+' couldn\'t be matched to a track by ISRC ('+[...new Set(un.map(r=>r.title||r.isrc))].slice(0,4).join(', ')+') and will be filed as catalogue-wide.':''}`};render()}
+async function dkGo(){if(!dkPending)return;const rs=dkPending.rows;
+ try{for(let k=0;k<rs.length;k+=400){const b=writeBatch(fs);for(const r of rs.slice(k,k+400)){const id=('dk-'+r.isrc+'-'+r.month).replace(/[^\w.~:@+-]/g,'');
+   b.set(dref('revenue',id),{trackId:r.trackId,date:r.month+'-01',source:'DistroKid (streaming)',description:`DistroKid earnings, sale month ${r.month}${r.trackId?'':' — '+(r.title||r.isrc)}, ${N(r.plays)} plays`,amount:Math.round(r.earn*100)/100,currency:'USD',dkPlays:r.plays,saleMonth:r.month,isrc:r.isrc})}await b.commit()}
+  toast('Imported '+rs.length+' monthly totals');dkPending=null;render()}catch(err){toast('Import failed: '+err.message)}}
 function vMoney(){
  const f=x=>!mFilter||(mFilter==='_'?!x.trackId:x.trackId===mFilter);
  const cs=S.costs.filter(f).sort((a,b)=>(b.date||'').localeCompare(a.date||'')),rv=S.revenue.filter(f).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
@@ -287,7 +310,10 @@ function vMoney(){
  <label style="min-width:220px">Show<select id="mFilter"><option value="">All tracks</option><option value="_" ${mFilter==='_'?'selected':''}>Catalogue-wide only</option>${[...S.tracks].sort(byRel).map(t=>`<option value="${esc(t.id)}" ${mFilter===t.id?'selected':''}>${esc(t.title)}</option>`).join('')}</select></label></div>
  <div class="kpis"><div class="kpi"><b>${money(sumAUD(cs.filter(c=>c.status!=='committed')))}</b><span>Costs paid</span></div><div class="kpi"><b>${money(sumAUD(cs.filter(c=>c.status==='committed')))}</b><span>Costs committed</span></div><div class="kpi"><b>${money(sumAUD(rv))}</b><span>Revenue received</span></div></div></div></section>
  <section class="band"><div class="wrap"><div class="head"><h2>Costs</h2>${E?'<button class="pri" data-act="cost-new">Add cost</button>':''}</div>${ledger(cs,'cost',true)}</div></section>
- <section class="band"><div class="wrap"><div class="head"><h2>Revenue received</h2>${E?'<button data-act="rev-new">Add revenue</button>':''}</div>${ledger(rv,'rev',true)}</div></section>`}
+ <section class="band"><div class="wrap"><div class="head"><h2>Revenue</h2><div class="acts" style="margin:0">${E?'<button class="pri" data-act="dk-pick">Import DistroKid report</button><button data-act="rev-new">Add revenue</button>':''}</div></div>
+ ${E?`<details style="margin-bottom:14px"><summary>Or paste a DistroKid report</summary><textarea id="dkTxt" aria-label="Paste DistroKid report" style="margin-top:8px;min-height:120px;font-family:ui-monospace,monospace;font-size:13px"></textarea><div class="acts" style="margin-top:8px"><button data-act="dk-paste">Check pasted report</button></div></details>`:''}
+ ${dkPending?`<div class="note" style="margin:0 0 14px">${esc(dkPending.summary)}<div class="acts"><button class="pri" data-act="dk-go">Import ${dkPending.rows.length} monthly totals</button><button data-act="dk-cancel">Cancel</button></div></div>`:''}
+ ${ledger(rv,'rev',true)}<p class="small">DistroKid reports are grouped by track and sale month and matched on ISRC. Importing the same month again updates it rather than adding it twice.</p></div></section>`}
 
 function vUpdate(){
  const ts=S.tracks.filter(t=>t.status!=='unreleased'&&t.status!=='upcoming').sort(byRel);
@@ -406,6 +432,10 @@ const ACT={
   openForm('Add a link to a file',[{k:'name',l:'Name',req:1},{k:'url',l:'Link (Google Drive, Dropbox…), starting https://',t:'url',req:1}],{},async v=>{if(!safeUrl(v.url))throw new Error('The link must start with https://');await put('files',newId('files'),{...tgt,name:v.name,url:v.url,uploaded:today()})})},
  'signin':async()=>{try{await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){gate(e.code==='auth/unauthorized-domain'?"This web address isn't on Firebase's list of allowed domains yet. Add it under Authentication → Settings → Authorized domains.":e.code==='auth/popup-closed-by-user'?'':"Sign-in didn't work: "+(e.message||e.code))}},
  'export':exportJSON,
+ 'dk-pick':()=>document.getElementById('dkIn').click(),
+ 'dk-paste':()=>{const t=document.getElementById('dkTxt');if(!t||!t.value.trim())return toast('Paste the report first');try{parseDK(t.value,'Pasted report')}catch(e){toast('Could not read it: '+e.message)}},
+ 'dk-go':dkGo,
+ 'dk-cancel':()=>{dkPending=null;render()},
  'import-pick':()=>document.getElementById('importIn').click(),
  'import-go':importGo,
  'close':closeM,
@@ -457,6 +487,7 @@ async function importGo(){if(!pendingImport)return;const j=pendingImport.data;co
  if(j.rates&&typeof j.rates==='object')ops.push([dref('config','rates'),j.rates]);
  try{for(let k=0;k<ops.length;k+=400){const b=writeBatch(fs);for(const [rf,d] of ops.slice(k,k+400))b.set(rf,d);await b.commit()}
   toast('Imported '+ops.length+' records');pendingImport=null;location.hash='overview'}catch(err){toast('Import failed: '+err.message)}}
+document.getElementById('dkIn').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{parseDK(await f.text(),f.name)}catch(err){toast('Could not read that report: '+err.message)}});
 document.getElementById('outBtn').addEventListener('click',()=>signOut(auth));
 let unsubs=[];
 onAuthStateChanged(auth,user=>{unsubs.forEach(u=>u());unsubs=[];S.loaded.clear();
