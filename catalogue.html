@@ -293,6 +293,7 @@ function vTrack(id){
  ${t.masterSplit||t.publishingSplit?`<dl class="splits"><dt>Master split</dt><dd>${esc(t.masterSplit||'—')}</dd><dt>Publishing</dt><dd>${esc(t.publishingSplit||'—')}</dd></dl>`:''}
  <p class="small">Forecast: daily streams halve every ${h[0]} / ${h[1]} / ${h[2]} days (low / likely / high). ${tags(flags(t,r))}</p>
  </div></section>
+ ${detailsSection(t)}
  <section class="band"><div class="wrap"><h2>Streams over time</h2>${sn.length?`<div class="fig"><svg id="tchart" role="img" aria-label="Streams to date and forecast lifetime at each snapshot"></svg></div><div class="legend"><span><i style="background:var(--acc)"></i>Streams to date</span><span><i style="background:var(--teal)"></i>Likely lifetime forecast at that date</span></div>`:'<p class="empty">No snapshots yet.</p>'}
  ${sn.length?`<div class="scroll" style="margin-top:16px"><table><thead><tr><th>Date</th><th class="num">Streams</th><th class="num">Recent streams</th><th class="num">Per day</th><th class="num">Listeners</th><th class="num">Saves</th><th class="num">Likely lifetime</th>${E?'<th></th>':''}</tr></thead><tbody>
  ${sn.map(s=>`<tr><td>${D(s.date)}</td><td class="num">${N(s.streams)}</td><td class="num">${has(s.last7)?N(s.last7)+' <span class="small">7d</span>':has(s.last28)?N(s.last28)+' <span class="small">'+(+s.windowDays||28)+'d</span>':'—'}</td><td class="num">${N(perDay(s))}</td><td class="num">${s.listeners?N(s.listeners):'—'}</td><td class="num">${s.saves?N(s.saves):'—'}</td><td class="num">${M(fc(t,s)[1])}</td>${E?`<td><button class="sm" data-act="snap-edit" data-id="${esc(s.id)}">Edit</button></td>`:''}</tr>`).join('')}</tbody></table></div>`:''}</div></section>
@@ -459,9 +460,17 @@ async function del(col,id){await deleteDoc(dref(col,id))}
 const newId=col=>doc(cref(col)).id;
 const slug=s=>(s||'track').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||'track';
 
+const DF=[['Release',[['genreShort','Genre'],['genre','Genre breakdown'],['genreMatch','Genre match'],['mood','Mood'],['explicit','Explicit'],['comparables','Comparable artists'],['duration','Duration'],['weeksBetween','Weeks since previous release'],['session','Recording batch'],['ready','Ready to release']]],
+ ['Codes & registrations',[['isrc','ISRC'],['cleanIsrc','ISRC (clean version)'],['apra','APRA work code'],['streamingLink','Streaming link']]],
+ ['Credits',[['vocalProducer','Vocal producer'],['producerName','Producer'],['mixEngineer','Mixing engineer'],['beatCredits','Beat credits'],['writingCredits','Writing credits'],['beatWriter','Beat writer / publisher']]],
+ ['Beat',[['beatTitle','Beat (YouTube / BeatStars title)'],['beatLink','Beat link'],['beatPrice','Beat price noted'],['producerContact','Producer contact']]],
+ ['Release checklist',[['coverArt','Cover art'],['soundcloud','On SoundCloud'],['monetised','Monetised'],['lyrics','Lyrics submitted'],['spotifyPitch','Spotify pitch sent']]]];
+function detailsSection(t){const E=S.canEdit;
+ const groups=DF.map(([g,fs])=>{const rows=fs.filter(([k])=>t[k]).map(([k,l])=>{const v=String(t[k]);const val=safeUrl(v)?`<a href="${esc(v)}" target="_blank" rel="noopener">${esc(v.replace(/^https:\/\/(www\.)?/,'').slice(0,60))}</a>`:/^\S+@\S+\.\S+$/.test(v)?`<a href="mailto:${esc(v)}">${esc(v)}</a>`:esc(v);return`<dt>${esc(l)}</dt><dd>${val}</dd>`}).join('');return rows?`<div class="card"><h3>${esc(g)}</h3><dl>${rows}</dl></div>`:''}).join('');
+ return`<section class="band"><div class="wrap"><div class="head"><h2>Track details</h2>${E?`<button data-act="track-edit" data-id="${esc(t.id)}">Edit details</button>`:''}</div>${groups?`<div class="cards">${groups}</div>`:'<p class="empty">No details recorded yet.</p>'}</div></section>`}
 const TF=[{k:'title',l:'Title',req:1},{k:'status',l:'Status',t:'select',o:[['released','Released'],['upcoming','Upcoming (scheduled)'],['produced','Produced, not scheduled'],['demo','Demo'],['idea','Idea'],['unreleased','Other, not scheduled']]},{k:'release',l:'Release date',t:'date'},{k:'producer',l:'Producer(s)'},
  {k:'masterShare',l:'Share of master income Byron receives (%)',t:'number',d:100},{k:'masterSplit',l:'Master split (who gets what)'},{k:'publishingSplit',l:'Publishing / writer split'},{k:'isrc',l:'ISRC'},
- {k:'hlLow',l:'Days for daily streams to halve: low case',t:'number',d:90},{k:'hlLikely',l:'… likely case',t:'number',d:150},{k:'hlHigh',l:'… high case',t:'number',d:270},{k:'notes',l:'Notes',t:'textarea'}];
+ {k:'hlLow',l:'Days for daily streams to halve: low case',t:'number',d:90},{k:'hlLikely',l:'… likely case',t:'number',d:150},{k:'hlHigh',l:'… high case',t:'number',d:270},{k:'notes',l:'Notes',t:'textarea'},...DF.flatMap(([g,fs])=>fs.filter(([k])=>k!=='isrc').map(([k,l])=>({k,l:g+' · '+l})))];
 const LF=[{k:'trackIds',l:'Covers tracks',t:'tracks'},{k:'kind',l:'Kind',t:'select',o:['Beat licence','Producer agreement','Remix agreement','Other']},{k:'beat',l:'Beat name'},{k:'producer',l:'Licensor / producer'},{k:'short',l:'Short name used in alerts (e.g. Wolfgang)'},{k:'contact',l:'Contact email'},{k:'type',l:'Licence type',req:1},{k:'status',l:'Status',t:'select',o:['active','pending','superseded','expired']},
  {k:'date',l:'Date',t:'date'},{k:'fee',l:'Fee',t:'number'},{k:'currency',l:'Currency',t:'select',o:['USD','AUD','EUR']},{k:'exclusive',l:'Exclusive',t:'select',o:['no','yes']},
  {k:'limits',l:'Usage limits, as written'},{k:'cap',l:'Monetised stream cap, as a number (blank if none)',t:'number'},{k:'cancelEnds',l:'Producer can cancel until (date)',t:'date'},{k:'masterToProducer',l:'Master share to others (%)',t:'number'},{k:'publishing',l:'Publishing split'},{k:'notes',l:'Notes',t:'textarea'}];
@@ -558,7 +567,7 @@ async function importGo(){if(!pendingImport)return;const j=pendingImport.data;co
  for(const c of COLS)for(const r of (Array.isArray(j[c])?j[c]:[]))if(r&&r.id&&/^[\w.~:@+-]+$/.test(r.id)){const d={...r};delete d.id;ops.push([dref(c,r.id),d])}
  if(j.rates&&typeof j.rates==='object')ops.push([dref('config','rates'),j.rates]);
  if(j.access&&Array.isArray(j.access.editors))ops.push([dref('config','access'),{editors:j.access.editors.map(x=>String(x).toLowerCase())}]);
- try{for(let k=0;k<ops.length;k+=400){const b=writeBatch(fs);for(const [rf,d] of ops.slice(k,k+400))b.set(rf,d);await b.commit()}
+ try{for(let k=0;k<ops.length;k+=400){const b=writeBatch(fs);for(const [rf,d] of ops.slice(k,k+400))b.set(rf,d,{merge:true});await b.commit()}
   toast('Imported '+ops.length+' records');pendingImport=null;location.hash='overview'}catch(err){toast('Import failed: '+err.message)}}
 document.getElementById('dkIn').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{parseDK(await f.text(),f.name)}catch(err){toast('Could not read that report: '+err.message)}});
 document.getElementById('outBtn').addEventListener('click',()=>signOut(auth));
