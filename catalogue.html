@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Byron Bennett Catalogue</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a label's royalty ledger — calm, exact, money-first.
+   IDEA: a record label's catalogue statement: one row per master, running totals.
+   PICTURE: stacked stream bars per track (earned so far + forecast still to come), with a low–high range line.
+   COLOUR and TYPE: white paper, near-black ink, 8:55 sleeve orange as the accent, deep teal support; Archivo + Inter.
+   LAYOUT: top bar with tabs, finding as title, key figures in one ruled row, the bar chart, then the P&L table. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#111416);--ink:light-dark(#16181b,#ecebe8);--mut:light-dark(#62676d,#9ba1a7);
+--line:light-dark(#e4e2de,#2a2f33);--panel:light-dark(#f5f3f0,#181c1f);--acc:light-dark(#d94f26,#ff7a4d);
+--acc2:light-dark(#f4c3ae,#6b3422);--teal:light-dark(#1d5d70,#77bcd1);--good:light-dark(#1d6b45,#6fcf9b);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(28px,4.2vw,46px);font-weight:700}h2{font-size:22px;font-weight:600;margin-bottom:14px}h3{font-size:17px;font-weight:600}
+a{color:var(--teal)}
+.band{padding:clamp(22px,3.4vw,48px) max(5vw,16px)}.band+.band{padding-top:0}
+.wrap{max-width:1240px;margin:0 auto}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:10px max(5vw,16px);max-width:1240px;margin:0 auto}
+.brand{font-family:Archivo,Inter,system-ui,sans-serif;font-weight:700;font-size:17px;display:flex;gap:10px;align-items:center;margin-right:auto}
+.brand i{width:14px;height:14px;border-radius:50%;background:var(--acc);display:inline-block}
+nav{display:flex;flex-wrap:wrap;gap:4px}
+nav a{padding:9px 12px;border-radius:8px;text-decoration:none;color:var(--ink);font-weight:500;font-size:15px}
+nav a.on{background:var(--ink);color:var(--bg)}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:36px;padding:0 12px;background:none}.seg button.on{background:var(--panel);font-weight:600}
+button,.btn{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.sm{min-height:34px;padding:0 10px;font-size:14px}
+button.danger{color:var(--bad)}button[data-armed]{background:var(--bad);color:#fff;border-color:var(--bad)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.sub{color:var(--mut);margin:10px 0 0;max-width:70ch}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));border-top:2px solid var(--ink);border-bottom:1px solid var(--line);margin-top:24px}
+.kpi{padding:14px 14px 14px 0}.kpi+.kpi{padding-left:14px;border-left:1px solid var(--line)}
+.kpi b{display:block;font-family:Archivo,Inter,system-ui,sans-serif;font-size:clamp(22px,2.6vw,30px);font-weight:600;white-space:nowrap}
+.kpi span{font-size:13px;color:var(--mut)}
+.pos{color:var(--good)}.neg{color:var(--bad)}
+.rows{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr) 92px;gap:12px;align-items:center}
+.row a{font-weight:600;text-decoration:none;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.track{position:relative;height:22px;background:var(--panel);border-radius:4px}
+.track .d,.track .r{position:absolute;top:0;bottom:0}.track .d{background:var(--acc);border-radius:4px 0 0 4px}.track .r{background:var(--acc2)}
+.track .w{position:absolute;top:50%;height:2px;background:var(--ink);opacity:.55}
+.track .w::before,.track .w::after{content:"";position:absolute;top:-5px;width:2px;height:12px;background:var(--ink)}.track .w::after{right:0}
+.row .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--mut);margin-top:14px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-1px;margin-right:6px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-weight:600;font-size:13px;color:var(--mut);text-align:left;border-bottom:2px solid var(--ink);padding:8px 10px;white-space:nowrap}
+td{border-bottom:1px solid var(--line);padding:9px 10px;vertical-align:top}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.tot td{font-weight:700;border-top:2px solid var(--ink);border-bottom:0}
+td a{font-weight:600;text-decoration:none}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--panel);color:var(--mut);white-space:nowrap;margin:2px 4px 2px 0}
+.tag.warn{background:light-dark(#fdecdf,#3a2216);color:var(--acc)}.tag.ok{background:light-dark(#e3f3ea,#14281d);color:var(--good)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px}
+.card{border:1px solid var(--line);border-radius:10px;padding:16px;background:var(--bg)}
+.card dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:10px 0;font-size:14px}.card dt{color:var(--mut)}.card dd{margin:0}
+.files{list-style:none;padding:0;margin:8px 0;font-size:14px}.files li{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.head{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;margin-bottom:14px}.head h2{margin:0}
+.fig{position:relative;min-height:280px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.note{background:var(--panel);border-left:3px solid var(--acc);padding:10px 14px;margin:0 auto;max-width:1240px;font-size:14px}
+.empty{color:var(--mut);padding:18px 0}
+.small{font-size:13px;color:var(--mut)}
+.att{list-style:none;padding:0;margin:0}.att li{padding:10px 0;border-bottom:1px solid var(--line)}
+#modal{position:fixed;inset:0;background:rgb(0 0 0/.45);display:none;align-items:flex-start;justify-content:center;padding:4vh 12px;z-index:20;overflow:auto}
+#modal.open{display:flex}
+.dlg{background:var(--bg);border-radius:12px;width:min(560px,100%);padding:22px;box-shadow:0 20px 60px rgb(0 0 0/.3)}
+.dlg form{display:grid;gap:12px;margin-top:14px}
+label{display:grid;gap:4px;font-size:14px;font-weight:500}
+input,select,textarea{font:inherit;font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+textarea{min-height:90px}
+.chk{display:flex;flex-wrap:wrap;gap:6px 14px}.chk label{display:flex;align-items:center;gap:6px;font-weight:400}.chk input{width:auto;min-height:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30}
+#toast.on{opacity:1}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+.upd input{min-width:110px}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr) 78px}.row .track{grid-column:1/-1;order:3}.two{grid-template-columns:1fr}
+table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+<header><div class="bar">
+<div class="brand"><i></i>Byron Bennett · Catalogue</div>
+<nav id="nav">
+<a href="#overview">Overview</a><a href="#tracks">Tracks</a><a href="#money">Costs &amp; revenue</a><a href="#update">Weekly update</a><a href="#rates">Rates &amp; data</a>
+</nav>
+<div class="seg" id="curSeg" aria-label="Currency"><button data-cur="AUD">AUD</button><button data-cur="USD">USD</button><button data-cur="EUR">EUR</button></div>
+<span class="small" id="who"></span><button class="sm" id="outBtn" hidden>Sign out</button>
+</div></header>
+<div id="msg"></div>
+<main id="main"><section class="band"><div class="wrap"><h1>Loading the catalogue…</h1><p class="sub">Tracks, licences, costs, revenue and stream snapshots load from the Firebase database once you're signed in.</p></div></section></main>
+<div id="modal" role="dialog" aria-modal="true"><div class="dlg" id="dlg"></div></div>
+<input type="file" id="fileIn" multiple hidden>
+<input type="file" id="importIn" accept="application/json,.json" hidden>
+<div id="toast" role="status"></div>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
+{
+const app=initializeApp({
+  apiKey:"AIzaSyDw2qKrNAi4IbI2QIhO0J4f56CGWuXzRQA",
+  authDomain:"byron-bennett-website.firebaseapp.com",
+  projectId:"byron-bennett-website",
+  storageBucket:"byron-bennett-website.firebasestorage.app",
+  messagingSenderId:"375769530",
+  appId:"1:375769530:web:58d8760a97e60535cff583"
+});
+const auth=getAuth(app),fs=getFirestore(app);let st=null;try{st=getStorage(app)}catch(e){st=null}
+/* Everything lives under ledger/main/... so one Firestore rule covers it. */
+const cref=c=>collection(fs,'ledger','main',c),dref=(c,id)=>doc(fs,'ledger','main',c,id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl=u=>/^https:\/\//i.test(String(u||''))?String(u):'';
+const COLS=['tracks','licences','costs','revenue','snapshots','files'];
+const S={tracks:[],licences:[],costs:[],revenue:[],snapshots:[],files:[],rates:{ratePerM:4000,usdAud:1.432,eurAud:1.61},loaded:new Set(),db:null,assets:null,canEdit:false,ready:false};
+let cur='AUD';try{cur=localStorage.getItem('bbcur')||'AUD'}catch(e){}
+const COSTCAT=['Beat licence','Production','Mixing & mastering','Artwork','Video','Ads & marketing','Distribution','Legal','Travel','Other'];
+const REVSRC=['DistroKid (streaming)','APRA AMCOS','Sync','Live','Merch','Other'];
+const today=()=>new Date().toISOString().slice(0,10);
+const R=()=>S.rates;
+const toAUD=(a,c)=>{a=+a||0;return c==='USD'?a*R().usdAud:c==='EUR'?a*R().eurAud:a};
+const SYM={AUD:'A$',USD:'US$',EUR:'€'};
+const money=(aud,dec)=>{const v=cur==='USD'?aud/R().usdAud:cur==='EUR'?aud/R().eurAud:aud;const s=Math.abs(v).toLocaleString('en-AU',{maximumFractionDigits:dec?2:0,minimumFractionDigits:dec?2:0});return(v<0?'−':'')+SYM[cur]+s};
+if(!SYM[cur])cur='AUD';
+const raw=(a,c)=>(c==='USD'?'US$':c==='EUR'?'€':'A$')+(+a||0).toLocaleString('en-AU',{maximumFractionDigits:2});
+const N=n=>Math.round(+n||0).toLocaleString('en-AU');
+const M=n=>{n=+n||0;return n>=1e6?(n/1e6).toFixed(2)+'M':n>=1e4?Math.round(n/1e3)+'k':N(n)};
+const D=s=>{if(!s)return'—';const d=new Date(s+'T00:00:00');return isNaN(d)?esc(s):d.toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric'})};
+const ms=t=>t.masterShare===undefined||t.masterShare===''||t.masterShare===null?100:+t.masterShare;
+const snapsOf=id=>S.snapshots.filter(s=>s.trackId===id).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+const latest=id=>{const a=snapsOf(id);return a[a.length-1]};
+const perDay=s=>!s?0:(s.last7!==undefined&&s.last7!==''&&s.last7!==null)?(+s.last7)/7:(+s.perDay||0);
+const HL=t=>[+t.hlLow||90,+t.hlLikely||150,+t.hlHigh||270];
+const fc=(t,s)=>{if(!s)return null;const d=perDay(s);return HL(t).map(h=>(+s.streams||0)+d*h/0.693)};
+const psAUD=t=>R().ratePerM/1e6*R().usdAud*ms(t)/100;
+const licOf=id=>S.licences.filter(l=>(l.trackIds||[]).includes(id));
+const sumAUD=a=>a.reduce((x,c)=>x+toAUD(c.amount,c.currency),0);
+const tname=id=>{const t=S.tracks.find(t=>t.id===id);return t?t.title:id?id:'Catalogue-wide'};
+const byRel=(a,b)=>(b.release||'').localeCompare(a.release||'');
+function roll(t){const s=latest(t.id),f=fc(t,s),ps=psAUD(t);
+ const cs=S.costs.filter(c=>c.trackId===t.id);const paid=sumAUD(cs.filter(c=>c.status!=='committed')),com=sumAUD(cs.filter(c=>c.status==='committed'));
+ const rev=sumAUD(S.revenue.filter(r=>r.trackId===t.id));const streams=s?+s.streams||0:0;const est=streams*ps;
+ return{t,s,f,streams,day:perDay(s),est,rev,paid,com,profit:est-paid,fRev:f?f.map(x=>x*ps):null,fProfit:(f?f[1]*ps:est)-paid-com}}
+function flags(t,r){const out=[];const ls=licOf(t.id);
+ if(t.status!=='upcoming'&&!ls.length)out.push(['warn','No licence on file']);
+ for(const l of ls){if(l.status==='pending')out.push(['warn',(l.type||'Licence')+' pending']);
+  if(+l.cap&&l.status!=='superseded'&&r.f&&r.f[2]>+l.cap)out.push(['warn','Cap '+M(l.cap)+' · forecast up to '+M(r.f[2])])}
+ if(r.com)out.push(['warn',money(r.com)+' committed']);
+ if(ms(t)<100)out.push(['',ms(t)+'% of master']);
+ return out}
+const tags=a=>a.map(([k,v])=>`<span class="tag ${k}">${esc(v)}</span>`).join('');
+
+/* ---------- views ---------- */
+function vOverview(){
+ const ts=S.tracks.filter(t=>t.status!=='unreleased');if(!S.tracks.length)return emptyCat();
+ const rs=ts.map(roll).filter(r=>r.s).sort((a,b)=>(b.f?b.f[1]:0)-(a.f?a.f[1]:0));
+ const tot=k=>rs.reduce((a,r)=>a+(typeof k==='function'?k(r):r[k]),0);
+ const gen=S.costs.filter(c=>!c.trackId);const genPaid=sumAUD(gen.filter(c=>c.status!=='committed')),genCom=sumAUD(gen.filter(c=>c.status==='committed'));
+ const allPaid=sumAUD(S.costs.filter(c=>c.status!=='committed')),allCom=sumAUD(S.costs.filter(c=>c.status==='committed'));
+ const L=[0,1,2].map(i=>tot(r=>r.f?r.f[i]:r.streams));
+ const est=tot('est'),fRev=tot(r=>r.fRev?r.fRev[1]:r.est);
+ const last=rs.map(r=>r.s.date).sort().pop();
+ const max=Math.max(1,...rs.map(r=>r.f?r.f[2]:r.streams));
+ const bars=rs.map(r=>{const f=r.f||[r.streams,r.streams,r.streams];const p=x=>(x/max*100).toFixed(2)+'%';
+  return`<div class="row"><a href="#track-${esc(r.t.id)}" title="${esc(r.t.title)}">${esc(r.t.title)}</a>
+  <div class="track" aria-label="${esc(r.t.title)}: ${M(r.streams)} so far, ${M(f[1])} likely lifetime"><div class="d" style="width:${p(r.streams)}"></div><div class="r" style="left:${p(r.streams)};width:${p(Math.max(0,f[1]-r.streams))}"></div><div class="w" style="left:${p(f[0])};width:${p(Math.max(0,f[2]-f[0]))}"></div></div>
+  <div class="n">${M(f[1])}</div></div>`}).join('');
+ const rows=rs.map(r=>`<tr><td><a href="#track-${esc(r.t.id)}">${esc(r.t.title)}</a><br>${tags(flags(r.t,r))}</td><td style="white-space:nowrap">${D(r.t.release)}</td>
+  <td class="num">${N(r.streams)}</td><td class="num">${N(r.day)}</td><td class="num">${r.f?M(r.f[1]):'—'}</td>
+  <td class="num">${money(r.est)}</td><td class="num">${r.rev?money(r.rev):'—'}</td><td class="num">${money(r.paid)}</td>
+  <td class="num ${r.profit<0?'neg':'pos'}">${money(r.profit)}</td><td class="num ${r.fProfit<0?'neg':'pos'}">${money(r.fProfit)}</td></tr>`).join('');
+ const attn=[];
+ for(const r of rs)for(const [k,v] of flags(r.t,r))if(k==='warn')attn.push(`<li><a href="#track-${esc(r.t.id)}">${esc(r.t.title)}</a> — ${esc(v)}</li>`);
+ for(const t of S.tracks.filter(t=>t.status==='upcoming'))attn.push(`<li><a href="#track-${esc(t.id)}">${esc(t.title)}</a> — releases ${D(t.release)}${tags(flags(t,roll(t)).filter(f=>f[0]==='warn'))}</li>`);
+ return`<section class="band"><div class="wrap">
+ <h1>${M(L[1])} lifetime streams forecast across ${rs.length} tracks</h1>
+ <p class="sub">Likely case from the latest snapshot (${D(last)}), range ${M(L[0])}–${M(L[2])}. Income at US$${N(R().ratePerM)} per 1M streams, after the share of each master Byron doesn't own, before publishing.</p>
+ <div class="kpis">
+ <div class="kpi"><b>${M(tot('streams'))}</b><span>Streams to date</span></div>
+ <div class="kpi"><b>${N(tot('day'))}</b><span>Streams a day now</span></div>
+ <div class="kpi"><b>${money(est)}</b><span>Earned to date (est.)</span></div>
+ <div class="kpi"><b>${money(allPaid)}</b><span>Costs paid</span></div>
+ <div class="kpi"><b class="${est-allPaid<0?'neg':'pos'}">${money(est-allPaid)}</b><span>Profit to date (est.)</span></div>
+ <div class="kpi"><b class="${fRev-allPaid-allCom<0?'neg':'pos'}">${money(fRev-allPaid-allCom)}</b><span>Lifetime profit, likely</span></div>
+ </div></div></section>
+ <section class="band"><div class="wrap"><h2>Streams so far and still to come</h2><div class="rows">${bars}</div>
+ <div class="legend"><span><i style="background:var(--acc)"></i>Streams to date</span><span><i style="background:var(--acc2)"></i>Still to come (likely)</span><span><i style="background:var(--ink);height:2px;vertical-align:3px"></i>Low–high lifetime range</span></div></div></section>
+ <section class="band"><div class="wrap"><h2>Profit and loss by track</h2><div class="scroll"><table>
+ <thead><tr><th>Track</th><th>Released</th><th class="num">Streams</th><th class="num">Per day</th><th class="num">Lifetime</th><th class="num">Earned (est.)</th><th class="num">Recorded</th><th class="num">Costs paid</th><th class="num">Profit to date</th><th class="num">Lifetime profit</th></tr></thead>
+ <tbody>${rows}
+ ${gen.length?`<tr><td>Catalogue-wide costs</td><td></td><td></td><td></td><td></td><td></td><td></td><td class="num">${money(genPaid)}</td><td class="num neg">${money(-genPaid)}</td><td class="num neg">${money(-genPaid-genCom)}</td></tr>`:''}
+ <tr class="tot"><td>Total</td><td></td><td class="num">${N(tot('streams'))}</td><td class="num">${N(tot('day'))}</td><td class="num">${M(L[1])}</td><td class="num">${money(est)}</td><td class="num">${money(tot('rev'))}</td><td class="num">${money(allPaid)}</td><td class="num">${money(est-allPaid)}</td><td class="num">${money(fRev-allPaid-allCom)}</td></tr>
+ </tbody></table></div>
+ <p class="small">“Earned (est.)” is streams × the rate; “Recorded” is what you've logged from statements, which lag by a few months. Lifetime profit takes off committed costs too.</p></div></section>
+ ${attn.length?`<section class="band"><div class="wrap"><h2>Needs attention</h2><ul class="att">${attn.join('')}</ul></div></section>`:''}`}
+
+function emptyCat(){return`<section class="band"><div class="wrap"><h1>No tracks yet</h1><p class="sub">Add a track to start the catalogue.</p>${S.canEdit?'<div class="acts"><button class="pri" data-act="track-new">Add track</button></div>':''}</div></section>`}
+
+function vTracks(){
+ const ts=[...S.tracks].sort(byRel);
+ const rows=ts.map(t=>{const r=roll(t);return`<tr><td><a href="#track-${esc(t.id)}">${esc(t.title)}</a></td><td>${esc(t.status||'')}</td><td>${D(t.release)}</td><td>${esc(t.producer||'')}</td>
+ <td class="num">${N(r.streams)}</td><td class="num">${r.f?M(r.f[1]):'—'}</td><td>${licOf(t.id).map(l=>`<span class="tag ${l.status==='pending'?'warn':'ok'}">${esc(l.type||'Licence')}</span>`).join('')||'<span class="tag warn">None on file</span>'}</td></tr>`}).join('');
+ return`<section class="band"><div class="wrap"><div class="head"><h1>Tracks</h1>${S.canEdit?'<button class="pri" data-act="track-new">Add track</button>':''}</div>
+ ${ts.length?`<table class="stack"><thead><tr><th>Track</th><th>Status</th><th>Released</th><th>Producer</th><th class="num">Streams</th><th class="num">Lifetime</th><th>Licences</th></tr></thead><tbody>${rows}</tbody></table>`:'<p class="empty">No tracks yet.</p>'}
+ </div></section>`}
+
+function vTrack(id){
+ const t=S.tracks.find(t=>t.id===id);if(!t)return`<section class="band"><div class="wrap"><h1>Track not found</h1><p><a href="#tracks">Back to tracks</a></p></div></section>`;
+ const r=roll(t),sn=snapsOf(id).reverse(),ls=licOf(id),cs=S.costs.filter(c=>c.trackId===id).sort((a,b)=>(b.date||'').localeCompare(a.date||'')),rv=S.revenue.filter(x=>x.trackId===id).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+ const E=S.canEdit,h=HL(t);
+ const lic=ls.map(l=>{const fs=S.files.filter(f=>f.licenceId===l.id);return`<div class="card"><div class="head" style="margin:0"><h3>${esc(l.type||'Licence')}</h3><span class="tag ${l.status==='pending'?'warn':'ok'}">${esc(l.status||'')}</span></div>
+ <dl><dt>Licensor</dt><dd>${esc(l.producer||'—')}</dd><dt>Date</dt><dd>${D(l.date)}</dd><dt>Fee</dt><dd>${l.fee!==''&&l.fee!==undefined?raw(l.fee,l.currency):'Not recorded'}</dd>
+ <dt>Exclusive</dt><dd>${esc(l.exclusive||'—')}</dd><dt>Stream cap</dt><dd>${+l.cap?N(l.cap):'None'}</dd><dt>Master to others</dt><dd>${l.masterToProducer!==''&&l.masterToProducer!==undefined?esc(l.masterToProducer)+'%':'—'}</dd>
+ <dt>Publishing</dt><dd>${esc(l.publishing||'—')}</dd><dt>Covers</dt><dd>${(l.trackIds||[]).map(x=>esc(tname(x))).join(', ')}</dd></dl>
+ ${l.notes?`<p class="small" style="white-space:pre-wrap">${esc(l.notes)}</p>`:''}
+ <ul class="files">${fs.map(f=>`<li>${safeUrl(f.url)?`<a href="${esc(safeUrl(f.url))}" target="_blank" rel="noopener">${esc(f.name)}</a>`:esc(f.name)}<span class="small">${D(f.uploaded)}</span>${E?`<button class="sm danger" data-act="file-del" data-id="${esc(f.id)}">Remove</button>`:''}</li>`).join('')||'<li class="small">No files attached</li>'}</ul>
+ ${E?`<div class="acts">${S.assets?`<button class="sm" data-act="file-add" data-lic="${esc(l.id)}">Upload file</button>`:''}<button class="sm" data-act="link-add" data-lic="${esc(l.id)}">Add link</button><button class="sm" data-act="lic-edit" data-id="${esc(l.id)}">Edit</button></div>`:''}</div>`}).join('');
+ const tf=S.files.filter(f=>f.trackId===id&&!f.licenceId);
+ return`<section class="band"><div class="wrap"><p style="margin:0 0 10px"><a href="#tracks">← All tracks</a></p>
+ <div class="head"><div><h1>${esc(t.title)}</h1><p class="sub">${esc(t.status||'')} · ${D(t.release)}${t.producer?' · '+esc(t.producer):''} · Byron owns ${ms(t)}% of the master</p></div>
+ ${E?`<div class="acts" style="margin:0"><button data-act="track-edit" data-id="${esc(id)}">Edit track</button><button class="pri" data-act="snap-new" data-track="${esc(id)}">Add snapshot</button></div>`:''}</div>
+ <div class="kpis">
+ <div class="kpi"><b>${N(r.streams)}</b><span>Streams to date${r.s?' ('+D(r.s.date)+')':''}</span></div>
+ <div class="kpi"><b>${N(r.day)}</b><span>Streams a day now</span></div>
+ <div class="kpi"><b>${r.f?M(r.f[1]):'—'}</b><span>${r.f?'Lifetime, likely ('+M(r.f[0])+'–'+M(r.f[2])+')':'Lifetime: add a snapshot'}</span></div>
+ <div class="kpi"><b>${money(r.est)}</b><span>Earned to date (est.)</span></div>
+ <div class="kpi"><b>${money(r.paid)}</b><span>Costs paid${r.com?' · '+money(r.com)+' committed':''}</span></div>
+ <div class="kpi"><b class="${r.fProfit<0?'neg':'pos'}">${money(r.fProfit)}</b><span>Lifetime profit, likely</span></div></div>
+ <p class="small">Forecast: daily streams halve every ${h[0]} / ${h[1]} / ${h[2]} days (low / likely / high). ${tags(flags(t,r))}</p>
+ </div></section>
+ <section class="band"><div class="wrap"><h2>Streams over time</h2>${sn.length?`<div class="fig"><svg id="tchart" role="img" aria-label="Streams to date and forecast lifetime at each snapshot"></svg></div><div class="legend"><span><i style="background:var(--acc)"></i>Streams to date</span><span><i style="background:var(--teal)"></i>Likely lifetime forecast at that date</span></div>`:'<p class="empty">No snapshots yet.</p>'}
+ ${sn.length?`<div class="scroll" style="margin-top:16px"><table><thead><tr><th>Date</th><th class="num">Streams</th><th class="num">Last 7 days</th><th class="num">Per day</th><th class="num">Listeners</th><th class="num">Saves</th><th class="num">Likely lifetime</th>${E?'<th></th>':''}</tr></thead><tbody>
+ ${sn.map(s=>`<tr><td>${D(s.date)}</td><td class="num">${N(s.streams)}</td><td class="num">${s.last7!==undefined&&s.last7!==''?N(s.last7):'—'}</td><td class="num">${N(perDay(s))}</td><td class="num">${s.listeners?N(s.listeners):'—'}</td><td class="num">${s.saves?N(s.saves):'—'}</td><td class="num">${M(fc(t,s)[1])}</td>${E?`<td><button class="sm" data-act="snap-edit" data-id="${esc(s.id)}">Edit</button></td>`:''}</tr>`).join('')}</tbody></table></div>`:''}</div></section>
+ <section class="band"><div class="wrap"><div class="head"><h2>Licences &amp; agreements</h2>${E?`<button data-act="lic-new" data-track="${esc(id)}">Add licence</button>`:''}</div>
+ ${ls.length?`<div class="cards">${lic}</div>`:'<p class="empty">No licence on file for this track.</p>'}
+ ${tf.length||E?`<h3 style="margin-top:20px">Other files</h3><ul class="files">${tf.map(f=>`<li>${safeUrl(f.url)?`<a href="${esc(safeUrl(f.url))}" target="_blank" rel="noopener">${esc(f.name)}</a>`:esc(f.name)}<span class="small">${D(f.uploaded)}</span>${E?`<button class="sm danger" data-act="file-del" data-id="${esc(f.id)}">Remove</button>`:''}</li>`).join('')||'<li class="small">None</li>'}</ul>${E?`<div class="acts">${S.assets?`<button class="sm" data-act="file-add" data-track="${esc(id)}">Upload file</button>`:''}<button class="sm" data-act="link-add" data-track="${esc(id)}">Add link</button></div>`:''}`:''}
+ </div></section>
+ <section class="band"><div class="wrap"><div class="head"><h2>Costs</h2>${E?`<button data-act="cost-new" data-track="${esc(id)}">Add cost</button>`:''}</div>${ledger(cs,'cost',false)}</div></section>
+ <section class="band"><div class="wrap"><div class="head"><h2>Revenue received</h2>${E?`<button data-act="rev-new" data-track="${esc(id)}">Add revenue</button>`:''}</div>${ledger(rv,'rev',false)}</div></section>
+ ${t.notes?`<section class="band"><div class="wrap"><h2>Notes</h2><p style="white-space:pre-wrap;max-width:70ch">${esc(t.notes)}</p></div></section>`:''}`}
+
+function ledger(items,kind,showTrack){
+ if(!items.length)return'<p class="empty">Nothing recorded yet.</p>';
+ const E=S.canEdit;
+ return`<div class="scroll"><table class="stack"><thead><tr><th>Date</th>${showTrack?'<th>Track</th>':''}<th>${kind==='cost'?'Category':'Source'}</th><th>Description</th>${kind==='cost'?'<th>Status</th>':''}<th class="num">Amount</th><th class="num">${cur}</th>${E?'<th></th>':''}</tr></thead><tbody>
+ ${items.map(x=>`<tr><td>${D(x.date)}</td>${showTrack?`<td>${x.trackId?`<a href="#track-${esc(x.trackId)}">${esc(tname(x.trackId))}</a>`:'Catalogue-wide'}</td>`:''}<td>${esc(kind==='cost'?x.category:x.source)}</td><td>${esc(x.description||'')}</td>${kind==='cost'?`<td><span class="tag ${x.status==='committed'?'warn':''}">${esc(x.status||'paid')}</span></td>`:''}<td class="num">${raw(x.amount,x.currency)}</td><td class="num">${money(toAUD(x.amount,x.currency))}</td>${E?`<td><button class="sm" data-act="${kind}-edit" data-id="${esc(x.id)}">Edit</button></td>`:''}</tr>`).join('')}
+ <tr class="tot"><td>Total</td>${showTrack?'<td></td>':''}<td></td><td></td>${kind==='cost'?'<td></td>':''}<td></td><td class="num">${money(sumAUD(items))}</td>${E?'<td></td>':''}</tr></tbody></table></div>`}
+
+let mFilter='';
+function vMoney(){
+ const f=x=>!mFilter||(mFilter==='_'?!x.trackId:x.trackId===mFilter);
+ const cs=S.costs.filter(f).sort((a,b)=>(b.date||'').localeCompare(a.date||'')),rv=S.revenue.filter(f).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+ const E=S.canEdit;
+ return`<section class="band"><div class="wrap"><div class="head"><h1>Costs &amp; revenue</h1>
+ <label style="min-width:220px">Show<select id="mFilter"><option value="">All tracks</option><option value="_" ${mFilter==='_'?'selected':''}>Catalogue-wide only</option>${[...S.tracks].sort(byRel).map(t=>`<option value="${esc(t.id)}" ${mFilter===t.id?'selected':''}>${esc(t.title)}</option>`).join('')}</select></label></div>
+ <div class="kpis"><div class="kpi"><b>${money(sumAUD(cs.filter(c=>c.status!=='committed')))}</b><span>Costs paid</span></div><div class="kpi"><b>${money(sumAUD(cs.filter(c=>c.status==='committed')))}</b><span>Costs committed</span></div><div class="kpi"><b>${money(sumAUD(rv))}</b><span>Revenue received</span></div></div></div></section>
+ <section class="band"><div class="wrap"><div class="head"><h2>Costs</h2>${E?'<button class="pri" data-act="cost-new">Add cost</button>':''}</div>${ledger(cs,'cost',true)}</div></section>
+ <section class="band"><div class="wrap"><div class="head"><h2>Revenue received</h2>${E?'<button data-act="rev-new">Add revenue</button>':''}</div>${ledger(rv,'rev',true)}</div></section>`}
+
+function vUpdate(){
+ const ts=S.tracks.filter(t=>t.status!=='unreleased'&&t.status!=='upcoming').sort(byRel);
+ if(!S.canEdit)return`<section class="band"><div class="wrap"><h1>Weekly update</h1><p class="sub">Only editors can add snapshots.</p></div></section>`;
+ return`<section class="band"><div class="wrap"><h1>Weekly update</h1><p class="sub">Copy each track's numbers from Spotify for Artists: lifetime streams, listeners and saves from the lifetime view, and streams from the last-7-days view. Leave a row blank to skip it. The forecast uses last 7 days ÷ 7 as the current daily rate.</p>
+ <form id="upd" class="upd"><label style="max-width:220px;margin:18px 0">Snapshot date<input type="date" name="date" value="${today()}" required></label>
+ <div class="scroll"><table><thead><tr><th>Track</th><th>Lifetime streams</th><th>Listeners</th><th>Saves</th><th>Streams, last 7 days</th></tr></thead><tbody>
+ ${ts.map(t=>{const s=latest(t.id);return`<tr><td>${esc(t.title)}<br><span class="small">Last: ${s?N(s.streams)+' on '+D(s.date):'none'}</span></td>${['streams','listeners','saves','last7'].map(k=>`<td><input type="number" inputmode="numeric" min="0" step="1" name="${k}__${esc(t.id)}" aria-label="${esc(t.title)} ${k}"></td>`).join('')}</tr>`}).join('')}
+ </tbody></table></div><div class="acts"><button class="pri" type="submit">Save snapshots</button></div></form></div></section>`}
+
+function vRates(){
+ const E=S.canEdit,r=R();
+ return`<section class="band"><div class="wrap"><h1>Rates</h1><p class="sub">Used for every estimate on this page. Change them when the exchange rate moves or you get a better read on your per-stream payout.</p>
+ <form id="ratesF" style="display:grid;gap:12px;max-width:420px;margin-top:18px">
+ <label>Income per 1M streams (US$)<input type="number" step="any" name="ratePerM" value="${esc(r.ratePerM)}" ${E?'':'disabled'}></label>
+ <label>1 USD in AUD<input type="number" step="any" name="usdAud" value="${esc(r.usdAud)}" ${E?'':'disabled'}></label>
+ <label>1 EUR in AUD<input type="number" step="any" name="eurAud" value="${esc(r.eurAud)}" ${E?'':'disabled'}></label>
+ ${E?'<div><button class="pri" type="submit">Save rates</button></div>':''}</form>
+ <p class="small" style="margin-top:18px">Rates last saved ${D(r.updated)}.</p></div></section>
+ <section class="band"><div class="wrap"><h2>Backup and import</h2><p class="sub">Download everything as one JSON file to keep a backup, or import a file to load or restore records. An import overwrites records that have the same id and leaves the rest alone.</p>
+ <div class="acts"><button data-act="export">Download backup (.json)</button>${E?'<button data-act="import-pick">Choose a file to import</button>':''}</div>
+ ${E?`<details style="margin-top:14px"><summary>Or paste the data</summary><textarea id="importTxt" aria-label="Paste backup JSON" style="margin-top:8px;min-height:140px;font-family:ui-monospace,monospace;font-size:13px"></textarea><div class="acts" style="margin-top:8px"><button data-act="import-paste">Check pasted data</button></div></details>`:''}
+ <p id="impStat" class="small" style="margin-top:12px">${pendingImport?esc(pendingImport.summary):''}</p>
+ ${pendingImport&&E?'<button class="pri" data-act="import-go">Import these records</button>':''}</div></section>`}
+
+/* ---------- render ---------- */
+let ro=null,raf=0;
+function render(){cancelAnimationFrame(raf);raf=requestAnimationFrame(draw)}
+function draw(){
+ const h=(location.hash||'#overview').slice(1);
+ if(!S.ready){return}
+ let html;
+ if(h.startsWith('track-'))html=vTrack(h.slice(6));
+ else html=({tracks:vTracks,money:vMoney,update:vUpdate,rates:vRates}[h]||vOverview)();
+ const y=window.scrollY,same=draw.last===h;draw.last=h;
+ document.getElementById('main').innerHTML=html;
+ if(same)window.scrollTo(0,y);
+ for(const a of document.querySelectorAll('#nav a')){const k=a.getAttribute('href').slice(1);a.classList.toggle('on',k===h||(k==='tracks'&&h.startsWith('track-'))||(k==='overview'&&!['tracks','money','update','rates'].includes(h)&&!h.startsWith('track-')))}
+ for(const b of document.querySelectorAll('#curSeg button'))b.classList.toggle('on',b.dataset.cur===cur);
+ if(ro){ro.disconnect();ro=null}
+ const svg=document.getElementById('tchart');if(svg){const t=S.tracks.find(t=>t.id===h.slice(6));ro=new ResizeObserver(()=>chart(svg,t));ro.observe(svg)}
+}
+function chart(svg,t){
+ const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+ const sn=snapsOf(t.id);const pts=sn.map(s=>({x:new Date(s.date+'T00:00:00').getTime(),a:+s.streams||0,f:fc(t,s)[1]}));
+ const pl=W<520?44:64,pr=16,pt=14,pb=28;
+ const x0=Math.min(...pts.map(p=>p.x)),x1=Math.max(...pts.map(p=>p.x));const span=x1-x0||864e5;
+ const ymax=Math.max(...pts.map(p=>Math.max(p.a,p.f)))*1.08||1;
+ const X=x=>pl+(pts.length===1?(W-pl-pr)/2:(x-x0)/span*(W-pl-pr)),Y=y=>pt+(1-y/ymax)*(H-pt-pb);
+ let g='';const tk=4;
+ for(let i=0;i<=tk;i++){const v=ymax/tk*i,yy=Y(v);g+=`<line x1="${pl}" x2="${W-pr}" y1="${yy}" y2="${yy}" stroke="currentColor" opacity=".12"/><text x="${pl-8}" y="${yy+4}" text-anchor="end" font-size="12" fill="currentColor" opacity=".65">${M(v)}</text>`}
+ const lab=[pts[0],pts[pts.length-1]].filter((p,i,a)=>i===0||p!==a[0]);
+ for(const p of lab)g+=`<text x="${X(p.x)}" y="${H-8}" text-anchor="${pts.length===1?'middle':p===pts[0]?'start':'end'}" font-size="12" fill="currentColor" opacity=".65">${new Date(p.x).toLocaleDateString('en-AU',{day:'numeric',month:'short'})}</text>`;
+ const line=(k,c)=>(pts.length>1?`<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${pts.map(p=>X(p.x)+','+Y(p[k])).join(' ')}"/>`:'')+pts.map(p=>`<circle cx="${X(p.x)}" cy="${Y(p[k])}" r="4" fill="${c}"><title>${M(p[k])}</title></circle>`).join('');
+ const cs=getComputedStyle(document.documentElement);
+ svg.style.color=cs.getPropertyValue('--ink');
+ svg.innerHTML=g+line('f',cs.getPropertyValue('--teal'))+line('a',cs.getPropertyValue('--acc'));
+}
+
+/* ---------- forms ---------- */
+const trackOpts=()=>[['','Catalogue-wide'],...[...S.tracks].sort(byRel).map(t=>[t.id,t.title])];
+function openForm(title,fields,vals,onSave,onDelete){
+ const f=fields.map(x=>{const v=vals[x.k]??x.d??'';const id='f_'+x.k;
+  if(x.t==='select')return`<label>${esc(x.l)}<select id="${id}">${x.o.map(o=>{const [ov,ol]=Array.isArray(o)?o:[o,o];return`<option value="${esc(ov)}" ${String(v)===String(ov)?'selected':''}>${esc(ol)}</option>`}).join('')}</select></label>`;
+  if(x.t==='textarea')return`<label>${esc(x.l)}<textarea id="${id}">${esc(v)}</textarea></label>`;
+  if(x.t==='tracks')return`<fieldset style="border:0;padding:0;margin:0"><legend style="font-size:14px;font-weight:500;margin-bottom:4px">${esc(x.l)}</legend><div class="chk" id="${id}">${[...S.tracks].sort(byRel).map(t=>`<label><input type="checkbox" value="${esc(t.id)}" ${(v||[]).includes(t.id)?'checked':''}>${esc(t.title)}</label>`).join('')}</div></fieldset>`;
+  if(x.t==='check')return`<div class="chk"><label><input type="checkbox" id="${id}" ${v?'checked':''}>${esc(x.l)}</label></div>`;
+  return`<label>${esc(x.l)}<input id="${id}" type="${x.t||'text'}" ${x.t==='number'?'step="any"':''} ${x.req?'required':''} value="${esc(v)}"></label>`}).join('');
+ const dlg=document.getElementById('dlg');
+ dlg.innerHTML=`<h2>${esc(title)}</h2><form id="mform">${f}<div class="acts"><button class="pri" type="submit">Save</button><button type="button" data-act="close">Cancel</button>${onDelete?'<button type="button" class="danger" data-act="mdel" style="margin-left:auto">Delete</button>':''}</div></form>`;
+ document.getElementById('modal').classList.add('open');
+ const first=dlg.querySelector('input,select,textarea');if(first)first.focus();
+ dlg.querySelector('#mform').onsubmit=async e=>{e.preventDefault();const out={};
+  for(const x of fields){const el=document.getElementById('f_'+x.k);
+   if(x.t==='tracks')out[x.k]=[...el.querySelectorAll('input:checked')].map(i=>i.value);
+   else if(x.t==='check')out[x.k]=el.checked;
+   else if(x.t==='number')out[x.k]=el.value===''?'':+el.value;
+   else out[x.k]=el.value.trim()}
+  const btn=e.submitter;if(btn)btn.disabled=true;
+  try{await onSave(out);closeM();toast('Saved')}catch(err){if(btn)btn.disabled=false;toast('Save failed: '+(err&&err.message||err))}};
+ dlg._del=onDelete||null}
+function closeM(){document.getElementById('modal').classList.remove('open')}
+async function put(col,id,data){const d={...data};delete d.id;await setDoc(dref(col,id),d)}
+async function del(col,id){await deleteDoc(dref(col,id))}
+const newId=col=>doc(cref(col)).id;
+const slug=s=>(s||'track').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||'track';
+
+const TF=[{k:'title',l:'Title',req:1},{k:'status',l:'Status',t:'select',o:['released','upcoming','unreleased']},{k:'release',l:'Release date',t:'date'},{k:'producer',l:'Producer(s)'},
+ {k:'masterShare',l:'Share of master income Byron receives (%)',t:'number',d:100},{k:'isrc',l:'ISRC'},
+ {k:'hlLow',l:'Days for daily streams to halve: low case',t:'number',d:90},{k:'hlLikely',l:'… likely case',t:'number',d:150},{k:'hlHigh',l:'… high case',t:'number',d:270},{k:'notes',l:'Notes',t:'textarea'}];
+const LF=[{k:'trackIds',l:'Covers tracks',t:'tracks'},{k:'producer',l:'Licensor / producer'},{k:'type',l:'Licence type',req:1},{k:'status',l:'Status',t:'select',o:['active','pending','superseded','expired']},
+ {k:'date',l:'Date',t:'date'},{k:'fee',l:'Fee',t:'number'},{k:'currency',l:'Currency',t:'select',o:['USD','AUD','EUR']},{k:'exclusive',l:'Exclusive',t:'select',o:['no','yes']},
+ {k:'cap',l:'Stream cap (blank if none)',t:'number'},{k:'masterToProducer',l:'Master share to others (%)',t:'number'},{k:'publishing',l:'Publishing split'},{k:'notes',l:'Notes',t:'textarea'}];
+const CF=[{k:'trackId',l:'Track',t:'select',o:null},{k:'date',l:'Date',t:'date',d:today()},{k:'category',l:'Category',t:'select',o:COSTCAT},{k:'description',l:'Description'},
+ {k:'amount',l:'Amount',t:'number',req:1},{k:'currency',l:'Currency',t:'select',o:['AUD','USD','EUR']},{k:'status',l:'Status',t:'select',o:['paid','committed']}];
+const RF=[{k:'trackId',l:'Track',t:'select',o:null},{k:'date',l:'Date received',t:'date',d:today()},{k:'source',l:'Source',t:'select',o:REVSRC},{k:'description',l:'Description (period, statement no.)'},
+ {k:'amount',l:'Amount',t:'number',req:1},{k:'currency',l:'Currency',t:'select',o:['AUD','USD','EUR']}];
+const SF=[{k:'date',l:'Date',t:'date',d:today(),req:1},{k:'streams',l:'Lifetime streams',t:'number',req:1},{k:'last7',l:'Streams, last 7 days',t:'number'},{k:'listeners',l:'Listeners',t:'number'},{k:'saves',l:'Saves',t:'number'}];
+const withTracks=F=>F.map(f=>f.o===null?{...f,o:trackOpts()}:f);
+
+const ACT={
+ 'track-new':()=>openForm('Add track',TF,{},async v=>{let id=slug(v.title);if(S.tracks.some(t=>t.id===id))id+='-'+Date.now().toString(36);await put('tracks',id,v);location.hash='track-'+id}),
+ 'track-edit':b=>{const t=S.tracks.find(t=>t.id===b.dataset.id);openForm('Edit track',TF,t,v=>put('tracks',t.id,{...t,...v}),async()=>{await del('tracks',t.id);location.hash='tracks'})},
+ 'lic-new':b=>openForm('Add licence',[...LF,{k:'addCost',l:'Also add the fee to costs (paid)',t:'check'}],{trackIds:b.dataset.track?[b.dataset.track]:[],currency:'USD',status:'active'},async v=>{const add=v.addCost;delete v.addCost;const id=newId('licences');await put('licences',id,v);
+  if(add&&+v.fee)await put('costs',newId('costs'),{trackId:v.trackIds[0]||'',date:v.date||today(),category:'Beat licence',description:(v.type||'Licence')+' — '+(v.producer||''),amount:+v.fee,currency:v.currency,status:'paid',licenceId:id})}),
+ 'lic-edit':b=>{const l=S.licences.find(x=>x.id===b.dataset.id);openForm('Edit licence',LF,l,v=>put('licences',l.id,{...l,...v}),()=>del('licences',l.id))},
+ 'cost-new':b=>openForm('Add cost',withTracks(CF),{trackId:b.dataset.track||(mFilter&&mFilter!=='_'?mFilter:''),currency:'AUD',status:'paid'},v=>put('costs',newId('costs'),v)),
+ 'cost-edit':b=>{const c=S.costs.find(x=>x.id===b.dataset.id);openForm('Edit cost',withTracks(CF),c,v=>put('costs',c.id,{...c,...v}),()=>del('costs',c.id))},
+ 'rev-new':b=>openForm('Add revenue',withTracks(RF),{trackId:b.dataset.track||(mFilter&&mFilter!=='_'?mFilter:''),currency:'AUD'},v=>put('revenue',newId('revenue'),v)),
+ 'rev-edit':b=>{const r=S.revenue.find(x=>x.id===b.dataset.id);openForm('Edit revenue',withTracks(RF),r,v=>put('revenue',r.id,{...r,...v}),()=>del('revenue',r.id))},
+ 'snap-new':b=>openForm('Add snapshot',SF,{},v=>put('snapshots',b.dataset.track+'_'+v.date,{...v,trackId:b.dataset.track})),
+ 'snap-edit':b=>{const s=S.snapshots.find(x=>x.id===b.dataset.id);openForm('Edit snapshot',SF,s,v=>put('snapshots',s.id,{...s,...v}),()=>del('snapshots',s.id))},
+ 'file-add':b=>{fileTarget={licenceId:b.dataset.lic||'',trackId:b.dataset.track||(S.licences.find(l=>l.id===b.dataset.lic)||{trackIds:['']}).trackIds[0]||''};document.getElementById('fileIn').click()},
+ 'file-del':async b=>{const f=S.files.find(x=>x.id===b.dataset.id);if(!f)return;try{if(st&&f.path)await deleteObject(ref(st,f.path)).catch(()=>{});await del('files',f.id);toast('File removed')}catch(e){toast('Could not remove: '+e.message)}},
+ 'link-add':b=>{const tgt={licenceId:b.dataset.lic||'',trackId:b.dataset.track||(S.licences.find(l=>l.id===b.dataset.lic)||{trackIds:['']}).trackIds[0]||''};
+  openForm('Add a link to a file',[{k:'name',l:'Name',req:1},{k:'url',l:'Link (Google Drive, Dropbox…), starting https://',t:'url',req:1}],{},async v=>{if(!safeUrl(v.url))throw new Error('The link must start with https://');await put('files',newId('files'),{...tgt,name:v.name,url:v.url,uploaded:today()})})},
+ 'signin':async()=>{try{await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){gate(e.code==='auth/unauthorized-domain'?"This web address isn't on Firebase's list of allowed domains yet. Add it under Authentication → Settings → Authorized domains.":e.code==='auth/popup-closed-by-user'?'':"Sign-in didn't work: "+(e.message||e.code))}},
+ 'export':exportJSON,
+ 'import-pick':()=>document.getElementById('importIn').click(),
+ 'import-go':importGo,
+ 'close':closeM,
+ 'mdel':async()=>{const d=document.getElementById('dlg')._del;if(!d)return;try{await d();closeM();toast('Deleted')}catch(e){toast('Delete failed: '+e.message)}}
+};
+const ARM=new Set(['file-del','mdel','import-go']);
+let fileTarget=null;
+document.addEventListener('click',e=>{
+ const c=e.target.closest('[data-cur]');if(c){cur=c.dataset.cur;try{localStorage.setItem('bbcur',cur)}catch(x){}render();return}
+ const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;if(!ACT[a])return;
+ if(ARM.has(a)&&!b.dataset.armed){b.dataset.armed='1';b.dataset.txt=b.textContent;b.textContent='Confirm';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent=b.dataset.txt}},4000);return}
+ ACT[a](b)});
+document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeM()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeM()});
+document.addEventListener('change',e=>{if(e.target.id==='mFilter'){mFilter=e.target.value;render()}});
+document.getElementById('fileIn').addEventListener('change',async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length||!S.assets||!fileTarget)return;
+ for(const f of fs){toast('Uploading '+f.name+'…');try{if(f.size>25*1024*1024)throw new Error('files over 25 MB: add a link instead');
+  const path='ledger/'+(fileTarget.trackId||'general')+'/'+Date.now()+'-'+f.name.replace(/[^\w.\-]+/g,'_');const r=ref(st,path);
+  await uploadBytes(r,f,{contentType:f.type||'application/octet-stream'});const url=await getDownloadURL(r);
+  await put('files',newId('files'),{...fileTarget,name:f.name,path,url,size:f.size,type:f.type,uploaded:today()});toast('Attached '+f.name)}
+  catch(err){toast(err&&err.code==='storage/unauthorized'?"Upload refused: the Storage rules don't allow it yet":err&&/billing|bucket|not.found|no.default/i.test(err.message||'')?'Firebase Storage isn\'t set up for this project: use Add link instead':'Upload failed: '+(err&&err.message||err))}}});
+document.addEventListener('submit',async e=>{
+ if(e.target.id==='upd'){e.preventDefault();const fd=new FormData(e.target),date=fd.get('date');const by={};
+  for(const [k,v] of fd.entries()){if(k==='date'||v==='')continue;const [f,id]=k.split('__');(by[id]=by[id]||{})[f]=+v}
+  const ids=Object.keys(by).filter(id=>by[id].streams!==undefined);if(!ids.length){toast('Fill in lifetime streams for at least one track');return}
+  const btn=e.submitter;if(btn)btn.disabled=true;let n=0;
+  for(const id of ids){try{await put('snapshots',id+'_'+date,{trackId:id,date,...by[id]});n++}catch(err){toast('Failed on '+tname(id)+': '+err.message)}}
+  if(btn)btn.disabled=false;toast('Saved '+n+' snapshot'+(n===1?'':'s'));location.hash='overview'}
+ if(e.target.id==='ratesF'){e.preventDefault();const fd=new FormData(e.target);const v={ratePerM:+fd.get('ratePerM'),usdAud:+fd.get('usdAud'),eurAud:+fd.get('eurAud'),updated:today()};
+  try{await setDoc(dref('config','rates'),v);toast('Rates saved')}catch(err){toast('Save failed: '+err.message)}}});
+let tt=0;function toast(s){const t=document.getElementById('toast');t.textContent=s;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600)}
+function note(s){document.getElementById('msg').innerHTML=s?`<div class="band" style="padding-bottom:0"><p class="note">${esc(s)}</p></div>`:''}
+window.addEventListener('hashchange',()=>{draw.last=null;window.scrollTo(0,0);render()});
+
+function gate(msg){S.ready=false;document.getElementById('main').innerHTML=`<section class="band"><div class="wrap"><h1>Sign in to open the catalogue</h1><p class="sub">Track numbers, licences, costs and revenue are private. Sign in with the Google account that has access.</p><div class="acts"><button class="pri" data-act="signin">Sign in with Google</button></div>${msg?`<p class="note" style="margin-top:16px">${esc(msg)}</p>`:''}</div></section>`}
+function exportJSON(){const out={exported:new Date().toISOString(),rates:R()};for(const c of COLS)out[c]=S[c];
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:'application/json'}));a.download='byron-catalogue-'+today()+'.json';document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+let pendingImport=null;
+function stage(txt,label){try{const j=JSON.parse(txt);const parts=COLS.filter(c=>Array.isArray(j[c])&&j[c].length).map(c=>j[c].length+' '+c);
+  if(!parts.length&&!j.rates)throw new Error('no records found');pendingImport={data:j,summary:'Ready to import from '+label+': '+(parts.join(', ')||'')+(j.rates?(parts.length?', ':'')+'rates':'')+'.'};render()}
+ catch(err){toast('Could not read that data: '+err.message)}}
+ACT['import-paste']=()=>{const t=document.getElementById('importTxt');if(t&&t.value.trim())stage(t.value,'pasted data');else toast('Paste the data first')};
+document.getElementById('importIn').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{const j=JSON.parse(await f.text());const parts=COLS.filter(c=>Array.isArray(j[c])&&j[c].length).map(c=>j[c].length+' '+c);
+  if(!parts.length&&!j.rates)throw new Error('no records found');pendingImport={data:j,summary:'Ready to import from '+f.name+': '+(parts.join(', ')||'')+(j.rates?(parts.length?', ':'')+'rates':'')+'.'};render()}
+ catch(err){toast('Could not read that file: '+err.message)}});
+async function importGo(){if(!pendingImport)return;const j=pendingImport.data;const ops=[];
+ for(const c of COLS)for(const r of (Array.isArray(j[c])?j[c]:[]))if(r&&r.id&&/^[\w.~:@+-]+$/.test(r.id)){const d={...r};delete d.id;ops.push([dref(c,r.id),d])}
+ if(j.rates&&typeof j.rates==='object')ops.push([dref('config','rates'),j.rates]);
+ try{for(let k=0;k<ops.length;k+=400){const b=writeBatch(fs);for(const [rf,d] of ops.slice(k,k+400))b.set(rf,d);await b.commit()}
+  toast('Imported '+ops.length+' records');pendingImport=null;location.hash='overview'}catch(err){toast('Import failed: '+err.message)}}
+document.getElementById('outBtn').addEventListener('click',()=>signOut(auth));
+let unsubs=[];
+onAuthStateChanged(auth,user=>{unsubs.forEach(u=>u());unsubs=[];S.loaded.clear();
+ const who=document.getElementById('who'),ob=document.getElementById('outBtn');
+ if(!user||user.isAnonymous){who.textContent='';ob.hidden=true;gate('');return}
+ who.textContent=user.email;ob.hidden=false;S.canEdit=true;S.assets=!!st;S.ready=true;render();
+ const timer=setTimeout(()=>{if(S.loaded.size<COLS.length)note('The database is taking a while to answer, so these figures may be out of date.')},10000);
+ let denied=false;const fail=e=>{clearTimeout(timer);if(e.code==='permission-denied'){if(!denied){denied=true;unsubs.forEach(u=>u());unsubs=[];gate('Signed in as '+user.email+", but this account doesn't have access to the catalogue. Sign out and use the admin account, or add this email to the Firestore rules.")}}else note('Could not load the catalogue: '+e.message)};
+ for(const c of COLS)unsubs.push(onSnapshot(cref(c),q=>{S[c]=q.docs.map(d=>({id:d.id,...d.data()}));if(!q.metadata.fromCache){S.loaded.add(c);if(S.loaded.size===COLS.length){clearTimeout(timer);note('')}}render()},fail));
+ unsubs.push(onSnapshot(dref('config','rates'),d=>{if(d.exists())S.rates={...S.rates,...d.data()};render()},fail));
+});
+}
+</script>
+</body>
+</html>
