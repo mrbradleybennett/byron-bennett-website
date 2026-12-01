@@ -238,6 +238,20 @@ function emptyCat(){return`<section class="band"><div class="wrap"><h1>No tracks
 
 let tSort={k:'',d:1};try{tSort={...tSort,...JSON.parse(localStorage.getItem('bbtsort')||'{}')}}catch(e){}
 let tShow={released:true,upcoming:true,produced:false,demo:false,idea:false,other:false};try{tShow={...tShow,...JSON.parse(localStorage.getItem('bbtshow')||'{}')}}catch(e){}
+function limTags(t,r){const out=[];
+ for(const l of licOf(t.id).filter(l=>l.status!=='superseded')){const c=+l.cap,txt=String(l.limits||'');
+  if(c){const used=r.streams/c,over=(r.f&&r.f[2]>c)||used>=0.8;out.push([over?'warn':'',M(c)+' stream cap'+(r.streams?' · '+Math.round(used*100)+'% used':'')+(r.f&&r.f[2]>c?' · forecast up to '+M(r.f[2]):'')])}
+  if(/no radio|\(0 stations\)/i.test(txt))out.push(['warn','No radio']);else{const m=txt.match(/(\d+) radio stations?/i);if(m)out.push(['',m[1]+' radio stations only'])}
+  if(/NO music video|no video|0 monetised video/i.test(txt))out.push(['warn',/NO music video|no video/i.test(txt)?'No music video':'No monetised video']);
+  if(/no YouTube monetisation|not monetisable on YouTube/i.test(txt))out.push(['warn','No YouTube monetisation']);
+  if(+l.masterToProducer>0&&l.kind!=='Remix agreement')out.push(['warn','Producer takes '+l.masterToProducer+'% of master']);
+  if(/^\d{4}-\d\d-\d\d$/.test(l.cancelEnds||'')&&l.cancelEnds>=today())out.push([(new Date(l.cancelEnds)-new Date(today()))/864e5<=60?'warn':'','Producer can cancel until '+D(l.cancelEnds)]);
+  if(l.status==='pending')out.push(['warn',(l.type||'Licence')+' pending'])}
+ return out}
+function licCell(t,r){const act=licOf(t.id).filter(l=>l.status!=='superseded');
+ if(!act.length)return t.status==='idea'?'<span class="small">—</span>':'<span class="tag warn">No licence on file</span>';
+ const lim=limTags(t,r);
+ return act.filter(l=>l.status!=='pending').map(l=>`<span class="tag ${l.exclusive==='yes'?'ok':''}">${esc(l.type||'Licence')}</span>`).join('')+(lim.length?'<br>'+tags(lim):'')}
 function vTracks(){
  const grp=t=>['released','upcoming','produced','demo','idea'].includes(t.status)?t.status:'other';
  const GO=['released','upcoming','produced','demo','idea','other'];
@@ -248,7 +262,7 @@ function vTracks(){
  const th=(k,l,num)=>`<th${num?' class="num"':''} aria-sort="${tSort.k===k?(tSort.d>0?'ascending':'descending'):'none'}"><button class="sortbtn" data-tsort="${k}">${l}${tSort.k===k?(tSort.d>0?' ▲':' ▼'):''}</button></th>`;
  const cnt=k=>all.filter(t=>grp(t)===k).length;
  const rows=ts.map(t=>{const r=roll(t);return`<tr><td><a href="#track-${esc(t.id)}">${esc(t.title)}</a></td><td>${esc(t.status||'')}</td><td>${D(t.release)}</td><td>${esc(t.producer||'')}</td>
- <td class="num">${N(r.streams)}</td><td class="num">${r.f?M(r.f[1]):'—'}</td><td>${licOf(t.id).map(l=>`<span class="tag ${l.status==='pending'?'warn':'ok'}">${esc(l.type||'Licence')}</span>`).join('')||'<span class="tag warn">None on file</span>'}</td></tr>`}).join('');
+ <td class="num">${N(r.streams)}</td><td class="num">${r.f?M(r.f[1]):'—'}</td><td>${licCell(t,r)}</td></tr>`}).join('');
  return`<section class="band"><div class="wrap"><div class="head"><h1>Tracks</h1>${S.canEdit?'<button class="pri" data-act="track-new">Add track</button>':''}</div>
  <div class="chk" style="margin:0 0 14px;font-size:15px">${GO.filter(k=>k!=='other'||cnt(k)).map(k=>`<label><input type="checkbox" data-tshow="${k}" ${tShow[k]?'checked':''}> ${{released:'Released',upcoming:'Upcoming',produced:'Produced',demo:'Demos',idea:'Ideas',other:'Other, not scheduled'}[k]} <span class="small">(${cnt(k)})</span></label>`).join('')}</div>
  ${ts.length?`<table class="stack"><thead><tr>${th('title','Track')}${th('status','Status')}${th('release','Released')}${th('producer','Producer')}${th('streams','Streams',1)}${th('lifetime','Lifetime',1)}${th('licences','Licences')}</tr></thead><tbody>${rows}</tbody></table>`:`<p class="empty">${all.length?'No tracks match these filters.':'No tracks yet.'}</p>`}
