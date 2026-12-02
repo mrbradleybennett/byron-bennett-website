@@ -65,6 +65,8 @@ td a{font-weight:600;text-decoration:none}
 .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--panel);color:var(--mut);white-space:nowrap;margin:2px 4px 2px 0}
 .subnav{display:flex;gap:4px;margin:4px 0 14px;border-bottom:1px solid var(--line)}.subnav a{padding:8px 14px;text-decoration:none;color:var(--mut);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}.subnav a.on{color:var(--ink);border-bottom-color:var(--ink)}
 .tierline td{font-weight:600;font-size:13px;padding:6px 10px;border-top:3px solid currentColor}
+.band1 td{background:light-dark(#fbf1d9,#2e2512)}
+.band2 td{background:light-dark(#fdecdf,#3a2216)}
 .tierline.t0 td{color:var(--good);background:light-dark(#e3f3ea,#14281d)}
 .tierline.t1 td{color:light-dark(#9a6a00,#e8b54a);background:light-dark(#fbf1d9,#2e2512)}
 .tierline.t2 td{color:var(--acc);background:light-dark(#fdecdf,#3a2216)}
@@ -376,14 +378,17 @@ function vMarketing(){
  const tiers=((sc&&sc.tiers)||[]).map(t=>/^base/i.test(t.name)&&FWR.length?{...t,eur:+FWR[0].budgetEUR}:t); /* the base campaign tier is the framework's base budget */
  const lvl=eur=>{const rows=FWR;if(!rows.length)return null;let best=rows[0];for(const r of rows)if(Math.abs(+r.budgetEUR-eur)<Math.abs(+best.budgetEUR-eur))best=r;return best};
  const cpcCur=r=>cur==='USD'?'US$'+(+r.cpcUSD).toFixed(2):cur==='EUR'?'€'+(+r.cpcEUR).toFixed(2):'A$'+(+r.cpcAUD).toFixed(2);
- const tierAt=r=>tiers.filter(t=>lvl(t.eur)===r);
+ const tPos=t=>{const i=FWR.findIndex(r=>+r.budgetEUR>=t.eur-1e-9);return i<0?FWR.length:i};
+ const tierAt=r=>tiers.filter(t=>tPos(t)===FWR.indexOf(r));
+ const tline=t=>`<tr class="tierline t${tiers.indexOf(t)%3}"><td colspan="11">${esc(t.name)} · ${cur==='EUR'?'€'+N(t.eur):money(toAUD(t.eur,'EUR'))+' (€'+N(t.eur)+')'}</td></tr>`;
+ const bandOf=i=>{const passed=tiers.filter(t=>tPos(t)<=i).length;return passed>0&&passed<tiers.length?' class="band'+(passed%3)+'"':''};
  const fw=FWR.length?`<section class="band"><div class="wrap"><h2>Scaling framework</h2>
   ${(()=>{const b=FWR[0],t=FWR[FWR.length-1],st=FWR[1]||b,E=S.canEdit;
   const amt=(eur)=>cur==='EUR'?'€'+N(eur):money(toAUD(eur,'EUR'))+' (€'+N(eur)+')';
   return`<p class="sub" style="max-width:75ch">Start on a base budget of ${amt(b.budgetEUR)} with a CPC target of ${cpcCur(b)}. Each week the campaign holds its CPC target, add the scale step of ${amt(st.scaleEUR)} and the target tightens by about a cent. After ${t.week} weeks the budget reaches ${amt(t.budgetEUR)} at a target of ${cpcCur(t)}. Base campaigns are planned over ${N(sc.baseDays||40)} days, and launch spend follows the 7-day curve below.</p>
   ${E?`<form id="scaleF" class="acts" style="align-items:end;gap:12px;margin:6px 0 16px"><label>Base campaign (€)<input type="number" name="baseEUR" min="0" step="50" value="${esc(b.budgetEUR)}" style="width:130px"></label><label>Weekly scale amount (€)<input type="number" name="stepEUR" min="0" step="10" value="${esc(st.scaleEUR)}" style="width:130px"></label><button class="pri" type="submit">Update framework</button><span class="small">Budgets recalculate in AUD and USD at the Rates &amp; data rates. CPC targets stay as set in the sheet.</span></form>`:''}`})()}
   <div class="scroll"><table><thead><tr><th>Week</th><th class="num">Budget AUD</th><th class="num">Scale AUD</th><th class="num">Budget EUR</th><th class="num">Scale EUR</th><th class="num">Budget USD</th><th class="num">Scale USD</th><th class="num">CPC target USD</th><th class="num">CPC target AUD</th><th class="num">CPC target EUR</th><th>Campaigns at this level</th></tr></thead><tbody>
-  ${FWR.map(r=>{const here=S.campaigns.filter(c=>tierFor(cpcOf(c))===r&&+c.clicks>20);const tt=tierAt(r);return`${tt.map(t=>`<tr class="tierline t${tiers.indexOf(t)%3}"><td colspan="11">${esc(t.name)} · ${cur==='EUR'?'€'+N(t.eur):money(toAUD(t.eur,'EUR'))+' (€'+N(t.eur)+')'}</td></tr>`).join('')}<tr><td>${r.week?r.week:'Base'}</td><td class="num">A$${N(r.budgetAUD)}</td><td class="num">A$${N(r.scaleAUD)}</td><td class="num">€${N(r.budgetEUR)}</td><td class="num">€${N(r.scaleEUR)}</td><td class="num">US$${N(r.budgetUSD)}</td><td class="num">US$${N(r.scaleUSD)}</td><td class="num">US$${(+r.cpcUSD).toFixed(2)}</td><td class="num">A$${(+r.cpcAUD).toFixed(2)}</td><td class="num">€${(+r.cpcEUR).toFixed(2)}</td><td class="small">${here.map(c=>esc(c.name.replace(/^\[intellijend\]\s*byron-bennett\s*-\s*/i,''))).join(', ')}</td></tr>`}).join('')}
+  ${FWR.map((r,ri)=>{const here=S.campaigns.filter(c=>tierFor(cpcOf(c))===r&&+c.clicks>20);const tt=tierAt(r);return`${tt.map(tline).join('')}<tr${bandOf(ri)}><td>${r.week?r.week:'Base'}</td><td class="num">A$${N(r.budgetAUD)}</td><td class="num">A$${N(r.scaleAUD)}</td><td class="num">€${N(r.budgetEUR)}</td><td class="num">€${N(r.scaleEUR)}</td><td class="num">US$${N(r.budgetUSD)}</td><td class="num">US$${N(r.scaleUSD)}</td><td class="num">US$${(+r.cpcUSD).toFixed(2)}</td><td class="num">A$${(+r.cpcAUD).toFixed(2)}</td><td class="num">€${(+r.cpcEUR).toFixed(2)}</td><td class="small">${here.map(c=>esc(c.name.replace(/^\[intellijend\]\s*byron-bennett\s*-\s*/i,''))).join(', ')}</td></tr>`}).join('')}${tiers.filter(t=>tPos(t)>=FWR.length).map(tline).join('')}
   </tbody></table></div>
   ${sc.dayCurve?`<h3 style="margin-top:22px">Launch spend curve, first 7 days</h3><div class="scroll"><table><thead><tr><th></th>${sc.dayCurve.map((_,i)=>`<th class="num">Day ${i+1}</th>`).join('')}</tr></thead><tbody>
   <tr><td>Share of budget</td>${sc.dayCurve.map(v=>`<td class="num">${v}%</td>`).join('')}</tr>
