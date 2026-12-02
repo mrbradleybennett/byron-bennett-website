@@ -63,6 +63,7 @@ td a{font-weight:600;text-decoration:none}
 .mark{text-align:center}.yes{color:var(--good);font-weight:700;font-size:18px}.no{color:var(--bad);font-weight:700;font-size:18px}
 .sortbtn{all:unset;cursor:pointer;font:inherit;color:inherit;white-space:nowrap}.sortbtn:hover{color:var(--ink)}.sortbtn:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--panel);color:var(--mut);white-space:nowrap;margin:2px 4px 2px 0}
+.subnav{display:flex;gap:4px;margin:4px 0 14px;border-bottom:1px solid var(--line)}.subnav a{padding:8px 14px;text-decoration:none;color:var(--mut);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}.subnav a.on{color:var(--ink);border-bottom-color:var(--ink)}
 .tierline td{font-weight:600;font-size:13px;padding:6px 10px;border-top:3px solid currentColor}
 .tierline.t0 td{color:var(--good);background:light-dark(#e3f3ea,#14281d)}
 .tierline.t1 td{color:light-dark(#9a6a00,#e8b54a);background:light-dark(#fbf1d9,#2e2512)}
@@ -394,7 +395,13 @@ function vMarketing(){
   const amt=cur==='USD'?aud/R().usdAud:cur==='EUR'?+t.eur:aud;
   return`<div class="kpi"><b>${money(aud)}</b><span><strong>${esc(t.name)}</strong>${cur==='EUR'?'':` · set at €${N(t.eur)}`}${lv?`<br>Framework: ${lv.week?'week '+lv.week:'base'} level, CPC target ${cpcCur(lv)}<br>≈ ${N(amt/cpcNum(lv))} link clicks at target`:''}${t.note?'<br>'+esc(t.note):''}</span></div>`}).join('')}</div>
   <p class="small">Tiers are set in euros and shown in the currency chosen at the top (rates from the Rates &amp; data tab). Framework level is the week whose budget is closest to the tier${(()=>{const rows=FWR;const top=rows[rows.length-1];return top&&tiers.some(t=>t.eur>+top.budgetEUR)?`; a tier above the framework's top budget (€${N(top.budgetEUR)}) uses its last week`:''})()}. Each tier is marked with a coloured line in the framework table below.</p></div></section>`:'';
- return`<section class="band"><div class="wrap"><h1>Digital marketing</h1>
+ const scaleTab=location.hash==='#marketing-scaling';
+ const sub=`<div class="subnav" role="tablist"><a role="tab" href="#marketing" class="${scaleTab?'':'on'}" aria-selected="${!scaleTab}">Campaigns</a><a role="tab" href="#marketing-scaling" class="${scaleTab?'on':''}" aria-selected="${scaleTab}">Scaling</a></div>`;
+ if(scaleTab)return`<section class="band"><div class="wrap"><h1>Digital marketing</h1>${sub}
+ <p class="sub">Campaign tiers and the scaling framework used to grow Intellijend (Meta) budgets.</p></div></section>
+ ${tierSec}
+ ${fw}`;
+ return`<section class="band"><div class="wrap"><h1>Digital marketing</h1>${sub}
  <p class="sub">Intellijend (Meta) campaigns. CPC = spend ÷ link clicks, in your chosen currency. "Framework" shows the furthest week of the scaling framework whose CPC target the campaign meets.</p>
  <div class="kpis"><div class="kpi"><b>${money(spent)}</b><span>Spent across ${cs.length} campaigns</span></div>
  <div class="kpi"><b>${N(clicks)}</b><span>Link clicks</span></div>
@@ -406,8 +413,7 @@ function vMarketing(){
  <section class="band"><div class="wrap"><h2>Campaigns</h2>${cs.length?`<div class="scroll"><table>${campHead(true,true)}<tbody>${campRows(cs,true)}
  <tr class="tot"><td>Total</td><td></td><td></td><td></td><td></td><td class="num">${money(spent)}</td><td class="num">${money(cs.reduce((a,c)=>a+cBud(c),0))}</td><td class="num">${N(clicks)}</td><td class="num">${clicks?cents(spent/clicks):''}</td><td></td></tr></tbody></table></div>`:'<p class="empty">No campaigns yet.</p>'}
  ${S.campaigns.some(c=>c.asOf)?`<p class="small">Figures as of ${D(S.campaigns.map(c=>c.asOf||'').sort().pop())}, from Intellijend screenshots.</p>`:''}</div></section>
- ${tierSec}
- ${fw}`}
+`}
 
 function vLicences(){
  const E=S.canEdit,ts=[...S.tracks].sort(byRel);
@@ -507,11 +513,11 @@ function draw(){
  FWR=fwRows();
  let html;
  if(h.startsWith('track-'))html=vTrack(h.slice(6));
- else html=({tracks:vTracks,licences:vLicences,marketing:vMarketing,money:vMoney,rates:vRates}[h]||vOverview)();
+ else html=({tracks:vTracks,licences:vLicences,marketing:vMarketing,'marketing-scaling':vMarketing,money:vMoney,rates:vRates}[h]||vOverview)();
  const y=window.scrollY,same=draw.last===h;draw.last=h;
  document.getElementById('main').innerHTML=html;
  if(same)window.scrollTo(0,y);
- for(const a of document.querySelectorAll('#nav a')){const k=a.getAttribute('href').slice(1);a.classList.toggle('on',k===h||(k==='tracks'&&h.startsWith('track-'))||(k==='overview'&&!['tracks','licences','marketing','money','rates'].includes(h)&&!h.startsWith('track-')))}
+ for(const a of document.querySelectorAll('#nav a')){const k=a.getAttribute('href').slice(1);a.classList.toggle('on',k===h||(k==='marketing'&&h==='marketing-scaling')||(k==='tracks'&&h.startsWith('track-'))||(k==='overview'&&!['tracks','licences','marketing','marketing-scaling','money','rates'].includes(h)&&!h.startsWith('track-')))}
  for(const b of document.querySelectorAll('#curSeg button'))b.classList.toggle('on',b.dataset.cur===cur);
  if(ro){ro.disconnect();ro=null}
  const svg=document.getElementById('tchart');if(svg){const t=S.tracks.find(t=>t.id===h.slice(6));ro=new ResizeObserver(()=>chart(svg,t));ro.observe(svg)}
