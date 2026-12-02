@@ -67,6 +67,29 @@ td a{font-weight:600;text-decoration:none}
 .scenbox{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 28px;margin-top:14px}.scol{display:flex;flex-direction:column;gap:8px}.fcf{gap:8px 18px;align-items:center}.hbl{display:inline-flex;flex-direction:row;align-items:center;gap:6px;margin:0}.hbl .small{font-weight:600;color:var(--ink);white-space:nowrap}.hbl select{width:84px;padding:4px 8px;font-size:14px;margin:0;min-height:0;height:34px}
 .fcf label{display:inline-flex;flex-direction:row;align-items:center;gap:6px;margin:0}.fcf label .small{font-weight:600;color:var(--ink);white-space:nowrap}.fcf input,.fcf select{width:84px;padding:4px 8px;font-size:14px;margin:0;min-height:0;height:34px}.scen{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.scen>.small:first-child{font-weight:600;color:var(--ink);margin-right:2px}.scen button.sm{padding:5px 10px}.scen button.pri .small{color:inherit;opacity:.85}
 .kpis.tight{margin-top:12px}.kpis.tight .kpi{padding-top:8px;padding-bottom:8px}.kpis.tight .kpi b{font-size:clamp(20px,2.2vw,26px)}
+
+.rmbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin:6px 0 8px}.rmctl{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.rmkpi{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 14px}.rmkpi b{color:var(--ink)}
+.rmwrap{display:grid;grid-template-columns:1fr 260px;gap:18px;align-items:start}
+@media (max-width:900px){.rmwrap{grid-template-columns:1fr}.rmback{position:static!important;max-height:none!important}}
+@media (max-width:640px){.rmrow{grid-template-columns:54px 1fr}.rmslots{grid-template-columns:repeat(5,128px);overflow-x:auto}}
+.rmrow{display:grid;grid-template-columns:70px 1fr;border-top:1px solid var(--line);min-height:64px}
+.rmrow.past{opacity:.75}.rmrow.cur .rmm b{color:var(--acc)}
+.rmm{padding:8px 6px 8px 0;display:flex;flex-direction:column;line-height:1.2}.rmm b{font-size:15px}.rmm span{font-size:12px;color:var(--mut)}.rmm em{font-style:normal;font-size:11px;color:var(--mut);margin-top:4px}
+.rmslots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:6px 0}
+.rms{border:1px dashed transparent;border-radius:8px;padding:4px;min-height:52px;display:flex;flex-direction:column;gap:4px;background:light-dark(#f6f4f0,#171b1e)}
+.rms.pastf{background:transparent}.rms.clash{border-color:var(--acc)}
+.rmd{font-size:11px;color:var(--mut)}.rmd i{font-style:normal;color:var(--acc);font-weight:700}
+.rmover{border-color:var(--teal)!important;background:light-dark(#e2f1f3,#13292d)!important}
+.rmc{border-radius:7px;padding:5px 7px;font-size:12px;line-height:1.25;cursor:grab;user-select:none;touch-action:none;border-left:4px solid var(--mut);background:var(--panel);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.rmc b{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rmc span{color:var(--mut)}
+.rmc.upcoming{border-left-color:var(--acc)}.rmc.released{border-left-color:var(--good)}.rmc.produced{border-left-color:var(--teal)}.rmc.demo{border-left-color:light-dark(#9a6a00,#e8b54a)}
+.rmc.lock{cursor:pointer}.rmc .rmw{display:block;font-style:normal;color:var(--acc);font-size:11px}
+.rmsrc{opacity:.35}.rmghost{position:fixed;z-index:999;pointer-events:none;transform:rotate(-2deg);box-shadow:0 8px 22px rgba(0,0,0,.35)}
+body.rmdragging{cursor:grabbing;user-select:none}
+.rmback{position:sticky;top:118px;max-height:calc(100vh - 136px);overflow:auto;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--panel)}
+.rmback h3{margin:0 0 2px}.rmbg{display:flex;flex-direction:column;gap:5px;margin-top:12px}.rmbg>label{display:flex;flex-direction:row;gap:8px;align-items:center;margin:0;font-size:13px;color:var(--ink)}.rmbg>label input{width:16px;height:16px;min-height:0;margin:0;padding:0;flex:none}
+.rmback.rmover{outline:2px solid var(--teal)}
 .tierline td{font-weight:600;font-size:13px;padding:6px 10px;border-top:3px solid currentColor}
 .band1 td{background:light-dark(#fbf1d9,#2e2512)}
 .band2 td{background:light-dark(#fdecdf,#3a2216)}
@@ -277,6 +300,75 @@ function licTone(l,t,r){const w=limFor(l,t,r).some(x=>x[0]==='warn');return w?'w
 function licCell(t,r){const act=licOf(t.id).filter(l=>l.status!=='superseded');
  if(!act.length)return t.status==='idea'?'<span class="small">—</span>':'<span class="tag warn">No licence on file</span>';
  return act.map(l=>{const lim=limFor(l,t,r);return`<div style="margin-bottom:4px">${l.status==='pending'?'':`<span class="tag ${licTone(l,t,r)}">${esc(l.type||'Licence')}</span>`}${tags(lim)}</div>`}).join('')}
+
+/* ---------- tracks › roadmap ---------- */
+const tracksSub=rm=>`<div class="subnav" role="tablist"><a role="tab" href="#tracks" class="${rm?'':'on'}" aria-selected="${!rm}">List</a><a role="tab" href="#tracks-roadmap" class="${rm?'on':''}" aria-selected="${rm}">Roadmap</a></div>`;
+let RM={back:3,ahead:15,show:{produced:true,demo:true,idea:true,other:true}};try{RM={...RM,...JSON.parse(localStorage.getItem('bbrm')||'{}')}}catch(e){}
+const saveRM=()=>{try{localStorage.setItem('bbrm',JSON.stringify(RM))}catch(e){}};
+const isoD=d=>d.toISOString().slice(0,10);
+/* release slots are Fridays; a date belongs to the Friday that ends its week (Sat–Fri) */
+const friOf=s=>{const d=new Date(s+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+((5-d.getUTCDay()+7)%7));return isoD(d)};
+let rmUndo=null;
+async function rmMove(id,to){const t=S.tracks.find(x=>x.id===id);if(!t)return;
+ const before={release:t.release||'',status:t.status||''};
+ let patch;
+ if(to==='backlog'){if(!t.release&&t.status!=='upcoming')return;patch={release:'',status:t.prevStatus||'produced'}}
+ else{if(to<today()){toast('That date has passed. Pick a future Friday.');return}
+  if(t.release===to)return;patch={release:to,status:'upcoming'};if(t.status!=='upcoming'&&t.status!=='released')patch.prevStatus=t.status||'produced'}
+ patch.releaseMovedAt=new Date().toISOString();
+ try{await setDoc(dref('tracks',id),patch,{merge:true});rmUndo={id,before};
+  toast(to==='backlog'?`${t.title} moved back to unscheduled`:`${t.title} now releases ${D(to)}`)}catch(err){toast('Could not save: '+err.message)}}
+const rmUndoAct=async()=>{if(!rmUndo)return;const {id,before}=rmUndo;rmUndo=null;try{await setDoc(dref('tracks',id),{release:before.release,status:before.status,releaseMovedAt:new Date().toISOString()},{merge:true});toast('Move undone')}catch(err){toast('Could not undo: '+err.message)}};
+function rmCard(t,locked){const lic=licOf(t.id),r=t.status==='released'?roll(t):null,warn=t.status==='upcoming'&&!lic.length,late=t.status==='upcoming'&&t.release&&t.release<today();
+ const kind=/remix|\(/i.test(t.title)?'remix':'';
+ return`<div class="rmc ${esc(t.status||'other')} ${locked?'lock':''}" data-rm="${esc(t.id)}" ${locked?'':'tabindex="0"'} title="${esc(t.title)}${t.release?' · '+D(t.release):''}${locked?' · released':' · drag to move'}">
+  <b>${esc(t.title)}</b><span>${t.release?D(t.release).replace(/ \d{4}$/,''):esc(t.status||'')}${kind?' · remix':''}${r&&r.streams?' · '+M(r.streams):''}</span>${late?'<i class="rmw">date passed: move it</i>':''}${warn?'<i class="rmw">no licence</i>':''}</div>`}
+function vRoadmap(){const E=S.canEdit;
+ const now=new Date(today()+'T00:00:00Z');const start=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-RM.back,1)),end=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+RM.ahead+1,0));
+ const sched=S.tracks.filter(t=>t.release&&(t.status==='released'||t.status==='upcoming'));
+ const before=sched.filter(t=>t.release<isoD(start)).length;
+ const back=S.tracks.filter(t=>!(t.release&&(t.status==='released'||t.status==='upcoming')));
+ const grp=t=>['produced','demo','idea'].includes(t.status)?t.status:'other';
+ const months=[];for(let d=new Date(start);d<=end;d.setUTCMonth(d.getUTCMonth()+1))months.push(isoD(d).slice(0,7));
+ const rows=months.map(m=>{const y=+m.slice(0,4),mo=+m.slice(5,7);const fr=[];for(let d=new Date(Date.UTC(y,mo-1,1));d.getUTCMonth()===mo-1;d.setUTCDate(d.getUTCDate()+1))if(d.getUTCDay()===5)fr.push(isoD(d));
+  const inM=sched.filter(t=>friOf(t.release).slice(0,7)===m);const past=m<today().slice(0,7);
+  return`<div class="rmrow ${past?'past':''} ${m===today().slice(0,7)?'cur':''}"><div class="rmm"><b>${new Date(m+'-01T00:00:00').toLocaleDateString('en-AU',{month:'short'})}</b><span>${y}</span><em>${inM.length?inM.length+' release'+(inM.length>1?'s':''):''}</em></div>
+  <div class="rmslots">${fr.map(f=>{const here=sched.filter(t=>friOf(t.release)===f).sort((a,b)=>a.release.localeCompare(b.release)||a.title.localeCompare(b.title));const pastF=f<today();
+   return`<div class="rms ${pastF?'pastf':''} ${here.length>1?'clash':''}" data-slot="${f}"><div class="rmd">Fri ${+f.slice(8)}${here.length>1?' <i title="More than one release this week">×'+here.length+'</i>':''}</div>${here.map(t=>rmCard(t,!E||t.status==='released')).join('')}</div>`}).join('')}</div></div>`}).join('');
+ const GL={produced:'Produced',demo:'Demos',idea:'Ideas',other:'Other'};
+ const bl=['produced','demo','idea','other'].map(k=>{const l=back.filter(t=>grp(t)===k).sort((a,b)=>a.title.localeCompare(b.title));if(!l.length)return'';
+  return`<div class="rmbg"><label class="small"><input type="checkbox" data-rmshow="${k}" ${RM.show[k]?'checked':''}> <b>${GL[k]}</b> (${l.length})</label>${RM.show[k]?l.map(t=>rmCard(t,!E)).join(''):''}</div>`}).join('');
+ const up=sched.filter(t=>t.status==='upcoming'&&t.release>=today()).sort((a,b)=>a.release.localeCompare(b.release));
+ const gaps=[];for(let i=1;i<up.length;i++){const g=(new Date(up[i].release)-new Date(up[i-1].release))/864e5;if(g>21)gaps.push(`${D(up[i-1].release)} → ${D(up[i].release)} (${Math.round(g/7)} weeks)`)}
+ return`<section class="band"><div class="wrap"><div class="head"><h1>Tracks</h1>${E?'<button class="pri" data-act="track-new">Add track</button>':''}</div>${tracksSub(true)}
+ <div class="rmbar"><span class="small">${E?'Drag a track onto a Friday to schedule it, between Fridays to move it, or onto Unscheduled to take it off the plan. Released tracks are locked.':'View only.'}</span>
+ <span class="rmctl"><label class="hbl"><span class="small">Months behind</span><select data-rmset="back">${[0,1,3,6,12].map(n=>`<option ${RM.back===n?'selected':''}>${n}</option>`).join('')}</select></label>
+ <label class="hbl"><span class="small">Months ahead</span><select data-rmset="ahead">${[6,12,15,18,24].map(n=>`<option ${RM.ahead===n?'selected':''}>${n}</option>`).join('')}</select></label>${rmUndo&&E?'<button class="sm" data-act="rm-undo">Undo last move</button>':''}</span></div>
+ <div class="rmkpi small"><span><b>${up.length}</b> upcoming</span><span><b>${back.filter(t=>t.status==='produced').length}</b> produced, not scheduled</span>${up.length?`<span>Next: <b>${esc(up[0].title)}</b>, ${D(up[0].release)}</span><span>Last planned: ${D(up[up.length-1].release)}</span>`:''}${gaps.length?`<span title="${esc(gaps.join('\n'))}">${gaps.length} gap${gaps.length>1?'s':''} of more than 3 weeks between releases</span>`:''}${before?`<span>${before} earlier release${before>1?'s':''} not shown</span>`:''}</div>
+ <div class="rmwrap"><div class="rmcal">${rows}</div>
+ <aside class="rmback" data-slot="backlog"><h3>Unscheduled</h3><p class="small">Drop a track here to take it off the plan.</p>${bl||'<p class="empty">Everything is scheduled.</p>'}</aside></div>
+ <p class="small" style="margin-top:12px">Moves save straight away and update the Tracks list, track pages, the release lines on the Financial charts and the forecast (marketing per release follows the new months). Scheduling a demo or idea makes it Upcoming; moving it back restores its old status.</p></div></section>`}
+/* pointer drag (mouse and touch) */
+(()=>{let drag=null;
+ document.addEventListener('click',e=>{const c=e.target.closest('.rmc.lock[data-rm]');if(c)location.hash='track-'+c.dataset.rm});
+ document.addEventListener('pointerdown',e=>{const c=e.target.closest('.rmc[data-rm]');if(!c||c.classList.contains('lock')||!S.canEdit||e.button>0)return;
+  drag={id:c.dataset.rm,el:c,x:e.clientX,y:e.clientY,moved:false,ghost:null};});
+ document.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  if(!drag.moved&&Math.hypot(dx,dy)<6)return;
+  if(!drag.moved){drag.moved=true;const g=drag.el.cloneNode(true);g.classList.add('rmghost');g.style.width=drag.el.offsetWidth+'px';document.body.append(g);drag.ghost=g;drag.el.classList.add('rmsrc');document.body.classList.add('rmdragging')}
+  e.preventDefault();drag.ghost.style.left=(e.clientX-20)+'px';drag.ghost.style.top=(e.clientY-14)+'px';
+  for(const o of document.querySelectorAll('.rmover'))o.classList.remove('rmover');
+  drag.ghost.style.display='none';const under=document.elementFromPoint(e.clientX,e.clientY);drag.ghost.style.display='';
+  const sl=under&&under.closest('[data-slot]');if(sl)sl.classList.add('rmover');
+  const pad=60;if(e.clientY<pad)window.scrollBy(0,-14);else if(e.clientY>innerHeight-pad)window.scrollBy(0,14)},{passive:false});
+ const end=e=>{if(!drag)return;const d=drag;drag=null;document.body.classList.remove('rmdragging');for(const o of document.querySelectorAll('.rmover'))o.classList.remove('rmover');
+  if(!d.moved){location.hash='track-'+d.id;return}
+  d.ghost.style.display='none';const under=document.elementFromPoint(e.clientX,e.clientY);d.ghost.remove();d.el.classList.remove('rmsrc');
+  const sl=under&&under.closest('[data-slot]');if(sl)rmMove(d.id,sl.dataset.slot)};
+ document.addEventListener('pointerup',end);document.addEventListener('pointercancel',e=>{if(drag){drag.ghost&&drag.ghost.remove();drag.el.classList.remove('rmsrc');document.body.classList.remove('rmdragging');drag=null}});
+ document.addEventListener('keydown',e=>{const c=e.target.closest&&e.target.closest('.rmc[data-rm]');if(c&&e.key==='Enter')location.hash='track-'+c.dataset.rm});
+})();
+
 function vTracks(){
  const grp=t=>['released','upcoming','produced','demo','idea'].includes(t.status)?t.status:'other';
  const GO=['released','upcoming','produced','demo','idea','other'];
@@ -288,7 +380,7 @@ function vTracks(){
  const cnt=k=>all.filter(t=>grp(t)===k).length;
  const rows=ts.map(t=>{const r=roll(t);return`<tr><td><a href="#track-${esc(t.id)}">${esc(t.title)}</a></td><td>${esc(t.status||'')}</td><td>${D(t.release)}</td><td>${esc(t.producer||'')}</td>
  <td class="num">${N(r.streams)}</td><td class="num">${r.f?M(r.f[1]):'—'}</td><td>${licCell(t,r)}</td><td>${safeUrl(t.youtube||t.beatLink||'')?`<a href="${esc(t.youtube||t.beatLink)}" target="_blank" rel="noopener" title="${esc(t.beatTitle||'Beat')}">Link</a>`:''}</td></tr>`}).join('');
- return`<section class="band"><div class="wrap"><div class="head"><h1>Tracks</h1>${S.canEdit?'<button class="pri" data-act="track-new">Add track</button>':''}</div>
+ return`<section class="band"><div class="wrap"><div class="head"><h1>Tracks</h1>${S.canEdit?'<button class="pri" data-act="track-new">Add track</button>':''}</div>${tracksSub(false)}
  <div class="chk" style="margin:0 0 14px;font-size:15px">${GO.filter(k=>k!=='other'||cnt(k)).map(k=>`<label><input type="checkbox" data-tshow="${k}" ${tShow[k]?'checked':''}> ${{released:'Released',upcoming:'Upcoming',produced:'Produced',demo:'Demos',idea:'Ideas',other:'Other, not scheduled'}[k]} <span class="small">(${cnt(k)})</span></label>`).join('')}</div>
  ${ts.length?`<table class="stack"><thead><tr>${th('title','Track')}${th('status','Status')}${th('release','Released')}${th('producer','Producer')}${th('streams','Streams',1)}${th('lifetime','Lifetime',1)}${th('licences','Licences')}${th('youtube','YouTube')}</tr></thead><tbody>${rows}</tbody></table>`:`<p class="empty">${all.length?'No tracks match these filters.':'No tracks yet.'}</p>`}
  </div></section>`}
@@ -703,11 +795,11 @@ function draw(){
  FWR=fwRows();
  let html;
  if(h.startsWith('track-'))html=vTrack(h.slice(6));
- else html=({tracks:vTracks,licences:vLicences,marketing:vMarketing,'marketing-scaling':vMarketing,money:vMoney,'money-forecast':vForecast,rates:vRates}[h]||vOverview)();
+ else html=({tracks:vTracks,'tracks-roadmap':vRoadmap,licences:vLicences,marketing:vMarketing,'marketing-scaling':vMarketing,money:vMoney,'money-forecast':vForecast,rates:vRates}[h]||vOverview)();
  const y=window.scrollY,same=draw.last===h;draw.last=h;
  document.getElementById('main').innerHTML=html;
  if(same)window.scrollTo(0,y);
- for(const a of document.querySelectorAll('#nav a')){const k=a.getAttribute('href').slice(1);a.classList.toggle('on',k===h||(k==='marketing'&&h==='marketing-scaling')||(k==='money'&&h==='money-forecast')||(k==='tracks'&&h.startsWith('track-'))||(k==='overview'&&!['tracks','licences','marketing','marketing-scaling','money','money-forecast','rates'].includes(h)&&!h.startsWith('track-')))}
+ for(const a of document.querySelectorAll('#nav a')){const k=a.getAttribute('href').slice(1);a.classList.toggle('on',k===h||(k==='marketing'&&h==='marketing-scaling')||(k==='tracks'&&h==='tracks-roadmap')||(k==='money'&&h==='money-forecast')||(k==='tracks'&&h.startsWith('track-'))||(k==='overview'&&!['tracks','tracks-roadmap','licences','marketing','marketing-scaling','money','money-forecast','rates'].includes(h)&&!h.startsWith('track-')))}
  for(const b of document.querySelectorAll('#curSeg button'))b.classList.toggle('on',b.dataset.cur===cur);
  if(ro){ro.disconnect();ro=null}
  const fps=document.getElementById('fpchart');const fcs=document.getElementById('fchart');if(fps&&fcs){ro=new ResizeObserver(()=>{fcChart(fcs);fpChart(fps)});ro.observe(fcs);ro.observe(fps)}else if(fcs){ro=new ResizeObserver(()=>fcChart(fcs));ro.observe(fcs)}
@@ -781,6 +873,7 @@ const SF=[{k:'date',l:'Date',t:'date',d:today(),req:1},{k:'streams',l:'Lifetime 
 const withTracks=F=>F.map(f=>f.o===null?{...f,o:trackOpts()}:f);
 
 const ACT={
+ 'rm-undo':()=>rmUndoAct(),
  'pm-close':()=>{pMonth='';render()},
  'track-new':()=>openForm('Add track',TF,{},async v=>{let id=slug(v.title);if(S.tracks.some(t=>t.id===id))id+='-'+Date.now().toString(36);await put('tracks',id,v);location.hash='track-'+id}),
  'track-edit':b=>{const t=S.tracks.find(t=>t.id===b.dataset.id);openForm('Edit track',TF,t,v=>put('tracks',t.id,{...t,...v}),async()=>{await del('tracks',t.id);location.hash='tracks'})},
@@ -832,7 +925,9 @@ document.addEventListener('click',e=>{
  ACT[a](b)});
 document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeM()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeM()});
-document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.hb){HB=+e.target.value;try{localStorage.setItem('bbhb',String(HB))}catch(x){}render();return}
+document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.rmset){RM[e.target.dataset.rmset]=+e.target.value;saveRM();render();return}
+ if(e.target.dataset&&e.target.dataset.rmshow){RM.show[e.target.dataset.rmshow]=e.target.checked;saveRM();render();return}
+ if(e.target.dataset&&e.target.dataset.hb){HB=+e.target.value;try{localStorage.setItem('bbhb',String(HB))}catch(x){}render();return}
  if(e.target.id==='mFilter'){mFilter=e.target.value;render()}
  if(e.target.dataset&&e.target.dataset.cscope){CSCOPE[e.target.dataset.cscope]=e.target.checked;try{localStorage.setItem('bbcscope',JSON.stringify(CSCOPE))}catch(x){}render()}
  if(e.target.closest&&e.target.closest('#fcF')){const fd=new FormData(e.target.closest('#fcF'));const mk=+fd.get('mkt')||0;FC.mkt=mk;if(mk>0)FC.mktSaved=mk;if(mk>0&&FC.scen&&FC.scen[0]==='n')FC.scen='';FC.oh=+fd.get('oh')||0;FC.months=+fd.get('months')||12;saveFC();render()}
