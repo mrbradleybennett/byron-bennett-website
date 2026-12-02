@@ -189,7 +189,7 @@ const latest=id=>{const a=snapsOf(id);return a[a.length-1]};
 const popOf=id=>S.snapshots.filter(s=>s.kind==='popularity'&&s.trackId===id&&has(s.popularity)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
 const popLast=id=>{const a=popOf(id);return a[a.length-1]};
 function revSection(){const F=forecastData();if(!F)return'';
- const now=new Date(),from=ym(new Date(now.getFullYear(),now.getMonth()-12,1)),to=ym(new Date(now.getFullYear(),now.getMonth()-1,1));
+ const now=new Date(),lm=(k)=>{const d=new Date(now.getFullYear(),now.getMonth()+k,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')},from=lm(-12),to=lm(-1);
  const past=F.h.filter(x=>x.m>=from&&x.m<=to).map(x=>({m:x.m,v:x.rev!=null?x.rev:(x.estRev!=null?x.estRev:(x.part||0)),e:x.rev==null}));
  const next=F.rows.slice(0,12).map(x=>({m:x.m,v:x.rev,f:true}));
  const pT=past.reduce((a,x)=>a+x.v,0),nT=next.reduce((a,x)=>a+x.v,0),estN=past.filter(x=>x.e&&x.v>0).length,chg=pT?nT/pT-1:0;
