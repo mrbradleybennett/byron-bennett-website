@@ -277,15 +277,15 @@ function vTracks(){
  const GO=['released','upcoming','produced','demo','idea','other'];
  const all=[...S.tracks].sort((a,b)=>grp(a)===grp(b)?(grp(a)==='upcoming'?(a.release||'').localeCompare(b.release||''):byRel(a,b)||a.title.localeCompare(b.title)):GO.indexOf(grp(a))-GO.indexOf(grp(b)));
  const ts=all.filter(t=>tShow[grp(t)]);
- if(tSort.k){const key={title:t=>t.title.toLowerCase(),status:t=>GO.indexOf(grp(t)),release:t=>t.release||'',producer:t=>(t.producer||'').toLowerCase(),streams:t=>roll(t).streams,lifetime:t=>{const r=roll(t);return r.f?r.f[1]:0},licences:t=>licOf(t.id).length}[tSort.k];
+ if(tSort.k){const key={title:t=>t.title.toLowerCase(),status:t=>GO.indexOf(grp(t)),release:t=>t.release||'',producer:t=>(t.producer||'').toLowerCase(),streams:t=>roll(t).streams,lifetime:t=>{const r=roll(t);return r.f?r.f[1]:0},licences:t=>licOf(t.id).length,youtube:t=>(t.youtube||t.beatLink)?1:0}[tSort.k];
   if(key){const emp=v=>tSort.k!=='status'&&(v===''||v===0);const dec=ts.map(t=>[key(t),t]);dec.sort((a,b)=>{const x=a[0],y=b[0];if(emp(x)!==emp(y))return emp(x)?1:-1;return(x<y?-1:x>y?1:0)*tSort.d||a[1].title.localeCompare(b[1].title)});ts.splice(0,ts.length,...dec.map(z=>z[1]))}}
  const th=(k,l,num)=>`<th${num?' class="num"':''} aria-sort="${tSort.k===k?(tSort.d>0?'ascending':'descending'):'none'}"><button class="sortbtn" data-tsort="${k}">${l}${tSort.k===k?(tSort.d>0?' ▲':' ▼'):''}</button></th>`;
  const cnt=k=>all.filter(t=>grp(t)===k).length;
  const rows=ts.map(t=>{const r=roll(t);return`<tr><td><a href="#track-${esc(t.id)}">${esc(t.title)}</a></td><td>${esc(t.status||'')}</td><td>${D(t.release)}</td><td>${esc(t.producer||'')}</td>
- <td class="num">${N(r.streams)}</td><td class="num">${r.f?M(r.f[1]):'—'}</td><td>${licCell(t,r)}</td></tr>`}).join('');
+ <td class="num">${N(r.streams)}</td><td class="num">${r.f?M(r.f[1]):'—'}</td><td>${licCell(t,r)}</td><td>${safeUrl(t.youtube||t.beatLink||'')?`<a href="${esc(t.youtube||t.beatLink)}" target="_blank" rel="noopener" title="${esc(t.beatTitle||'Beat')}">Link</a>`:''}</td></tr>`}).join('');
  return`<section class="band"><div class="wrap"><div class="head"><h1>Tracks</h1>${S.canEdit?'<button class="pri" data-act="track-new">Add track</button>':''}</div>
  <div class="chk" style="margin:0 0 14px;font-size:15px">${GO.filter(k=>k!=='other'||cnt(k)).map(k=>`<label><input type="checkbox" data-tshow="${k}" ${tShow[k]?'checked':''}> ${{released:'Released',upcoming:'Upcoming',produced:'Produced',demo:'Demos',idea:'Ideas',other:'Other, not scheduled'}[k]} <span class="small">(${cnt(k)})</span></label>`).join('')}</div>
- ${ts.length?`<table class="stack"><thead><tr>${th('title','Track')}${th('status','Status')}${th('release','Released')}${th('producer','Producer')}${th('streams','Streams',1)}${th('lifetime','Lifetime',1)}${th('licences','Licences')}</tr></thead><tbody>${rows}</tbody></table>`:`<p class="empty">${all.length?'No tracks match these filters.':'No tracks yet.'}</p>`}
+ ${ts.length?`<table class="stack"><thead><tr>${th('title','Track')}${th('status','Status')}${th('release','Released')}${th('producer','Producer')}${th('streams','Streams',1)}${th('lifetime','Lifetime',1)}${th('licences','Licences')}${th('youtube','YouTube')}</tr></thead><tbody>${rows}</tbody></table>`:`<p class="empty">${all.length?'No tracks match these filters.':'No tracks yet.'}</p>`}
  </div></section>`}
 
 function vTrack(id){
@@ -752,7 +752,7 @@ const slug=s=>(s||'track').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|
 const DF=[['Release',[['genreShort','Genre'],['genre','Genre breakdown'],['genreMatch','Genre match'],['mood','Mood'],['explicit','Explicit'],['comparables','Comparable artists'],['duration','Duration'],['weeksBetween','Weeks since previous release'],['session','Recording batch'],['ready','Ready to release']]],
  ['Codes & registrations',[['isrc','ISRC'],['cleanIsrc','ISRC (clean version)'],['apra','APRA work code'],['streamingLink','Streaming link']]],
  ['Credits',[['vocalProducer','Vocal producer'],['producerName','Producer'],['mixEngineer','Mixing engineer'],['beatCredits','Beat credits'],['writingCredits','Writing credits'],['beatWriter','Beat writer / publisher']]],
- ['Beat',[['beatTitle','Beat (YouTube / BeatStars title)'],['beatLink','Beat link'],['beatPrice','Beat price noted'],['producerContact','Producer contact']]],
+ ['Beat',[['beatTitle','Beat (YouTube / BeatStars title)'],['youtube','Beat on YouTube'],['beatLink','Beat link'],['beatPrice','Beat price noted'],['producerContact','Producer contact']]],
  ['Release checklist',[['coverArt','Cover art'],['soundcloud','On SoundCloud'],['monetised','Monetised'],['lyrics','Lyrics submitted'],['spotifyPitch','Spotify pitch sent']]]];
 function detailsSection(t){const E=S.canEdit;
  const groups=DF.map(([g,fs])=>{const rows=fs.filter(([k])=>t[k]).map(([k,l])=>{const v=String(t[k]);const val=safeUrl(v)?`<a href="${esc(v)}" target="_blank" rel="noopener">${esc(v.replace(/^https:\/\/(www\.)?/,'').slice(0,60))}</a>`:/^\S+@\S+\.\S+$/.test(v)?`<a href="mailto:${esc(v)}">${esc(v)}</a>`:esc(v);return`<dt>${esc(l)}</dt><dd>${val}</dd>`}).join('');return rows?`<div class="card"><h3>${esc(g)}</h3><dl>${rows}</dl></div>`:''}).join('');
