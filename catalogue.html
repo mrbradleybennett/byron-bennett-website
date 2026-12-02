@@ -63,6 +63,7 @@ td a{font-weight:600;text-decoration:none}
 .mark{text-align:center}.yes{color:var(--good);font-weight:700;font-size:18px}.no{color:var(--bad);font-weight:700;font-size:18px}
 .sortbtn{all:unset;cursor:pointer;font:inherit;color:inherit;white-space:nowrap}.sortbtn:hover{color:var(--ink)}.sortbtn:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--panel);color:var(--mut);white-space:nowrap;margin:2px 4px 2px 0}
+.tierrow td{background:var(--panel)}
 .tag.warn{background:light-dark(#fdecdf,#3a2216);color:var(--acc)}.tag.ok{background:light-dark(#e3f3ea,#14281d);color:var(--good)}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px}
 .card{border:1px solid var(--line);border-radius:10px;padding:16px;background:var(--bg)}
@@ -363,21 +364,25 @@ function vMarketing(){
    const t=S.tracks.find(x=>x.id===id),ledg=sumAUD(S.costs.filter(c=>c.trackId===id&&/meta/i.test(c.description||'')));const r=t?roll(t):null;
    return{id,t,sp,cl,cpc:cl?sp/cl:0,ledg,streams:r?r.streams:0,n:l.length}}).sort((a,b)=>b.sp-a.sp);
  const tTable=tRows.map(x=>`<tr><td>${x.t?`<a href="#track-${esc(x.id)}">${esc(x.t.title)}</a>`:'—'}</td><td class="num">${x.n}</td><td class="num">${money(x.sp)}</td><td class="num">${N(x.cl)}</td><td class="num"><b>${x.cpc?cents(x.cpc):'—'}</b></td><td class="num">${x.streams&&x.sp?cents(x.sp/x.streams*1000):'—'}</td><td class="num">${x.ledg?money(x.ledg):'—'}</td><td class="num ${Math.abs(x.sp-x.ledg)>50?'neg':''}">${x.ledg?money(x.sp-x.ledg):'—'}</td></tr>`).join('');
+ const tiers=(sc&&sc.tiers)||[];
+ const lvl=eur=>{const rows=(sc&&sc.rows)||[];if(!rows.length)return null;let best=rows[0];for(const r of rows)if(Math.abs(+r.budgetEUR-eur)<Math.abs(+best.budgetEUR-eur))best=r;return best};
+ const tierAt=r=>tiers.filter(t=>lvl(t.eur)===r);
  const fw=sc&&sc.rows?`<section class="band"><div class="wrap"><h2>Scaling framework</h2>
   <p class="sub" style="max-width:75ch">${esc(sc.summary||'')}</p>
-  <div class="scroll"><table><thead><tr><th>Week</th><th class="num">Budget AUD</th><th class="num">Scale AUD</th><th class="num">Budget EUR</th><th class="num">Scale EUR</th><th class="num">Budget USD</th><th class="num">Scale USD</th><th class="num">CPC target USD</th><th class="num">CPC target AUD</th><th class="num">CPC target EUR</th><th>Campaigns at this level</th></tr></thead><tbody>
-  ${sc.rows.map(r=>{const here=S.campaigns.filter(c=>tierFor(cpcOf(c))===r&&+c.clicks>20);return`<tr><td>${r.week?r.week:'Base'}</td><td class="num">A$${N(r.budgetAUD)}</td><td class="num">A$${N(r.scaleAUD)}</td><td class="num">€${N(r.budgetEUR)}</td><td class="num">€${N(r.scaleEUR)}</td><td class="num">US$${N(r.budgetUSD)}</td><td class="num">US$${N(r.scaleUSD)}</td><td class="num">US$${(+r.cpcUSD).toFixed(2)}</td><td class="num">A$${(+r.cpcAUD).toFixed(2)}</td><td class="num">€${(+r.cpcEUR).toFixed(2)}</td><td class="small">${here.map(c=>esc(c.name.replace(/^\[intellijend\]\s*byron-bennett\s*-\s*/i,''))).join(', ')}</td></tr>`}).join('')}
+  <div class="scroll"><table><thead><tr><th>Week</th><th>Tier</th><th class="num">Budget AUD</th><th class="num">Scale AUD</th><th class="num">Budget EUR</th><th class="num">Scale EUR</th><th class="num">Budget USD</th><th class="num">Scale USD</th><th class="num">CPC target USD</th><th class="num">CPC target AUD</th><th class="num">CPC target EUR</th><th>Campaigns at this level</th></tr></thead><tbody>
+  ${sc.rows.map(r=>{const here=S.campaigns.filter(c=>tierFor(cpcOf(c))===r&&+c.clicks>20);const tt=tierAt(r);return`<tr${tt.length?' class="tierrow"':''}><td>${r.week?r.week:'Base'}</td><td>${tt.map(t=>`<span class="tag ok">${esc(t.name)} · €${N(t.eur)}</span>`).join('')}</td><td class="num">A$${N(r.budgetAUD)}</td><td class="num">A$${N(r.scaleAUD)}</td><td class="num">€${N(r.budgetEUR)}</td><td class="num">€${N(r.scaleEUR)}</td><td class="num">US$${N(r.budgetUSD)}</td><td class="num">US$${N(r.scaleUSD)}</td><td class="num">US$${(+r.cpcUSD).toFixed(2)}</td><td class="num">A$${(+r.cpcAUD).toFixed(2)}</td><td class="num">€${(+r.cpcEUR).toFixed(2)}</td><td class="small">${here.map(c=>esc(c.name.replace(/^\[intellijend\]\s*byron-bennett\s*-\s*/i,''))).join(', ')}</td></tr>`}).join('')}
   </tbody></table></div>
   ${sc.dayCurve?`<h3 style="margin-top:22px">Launch spend curve, first 7 days</h3><div class="scroll"><table><thead><tr><th></th>${sc.dayCurve.map((_,i)=>`<th class="num">Day ${i+1}</th>`).join('')}</tr></thead><tbody>
   <tr><td>Share of budget</td>${sc.dayCurve.map(v=>`<td class="num">${v}%</td>`).join('')}</tr>
   <tr><td>Cumulative</td>${sc.dayCurve.map((v,i)=>`<td class="num">${Math.round(sc.dayCurve.slice(0,i+1).reduce((a,b)=>a+b,0))}%</td>`).join('')}</tr>
   ${sc.curveBudget?`<tr><td>On A$${N(sc.curveBudget)}</td>${sc.dayCurve.map(v=>`<td class="num">A$${N(sc.curveBudget*v/100)}</td>`).join('')}</tr>`:''}</tbody></table></div>`:''}
   ${sc.source?`<p class="small">${esc(sc.source)}</p>`:''}</div></section>`:'';
- const tiers=(sc&&sc.tiers)||[];
- const lvl=eur=>{const rows=(sc&&sc.rows)||[];if(!rows.length)return null;let best=rows[0];for(const r of rows)if(Math.abs(+r.budgetEUR-eur)<Math.abs(+best.budgetEUR-eur))best=r;return best};
- const tierSec=tiers.length?`<section class="band"><div class="wrap"><h2>Campaign tiers</h2><div class="kpis">${tiers.map(t=>{const aud=t.eur*R().eurAud,lv=lvl(t.eur);
-  return`<div class="kpi"><b>€${N(t.eur)}</b><span><strong>${esc(t.name)}</strong><br>A$${N(aud)} · US$${N(aud/R().usdAud)}${lv?`<br>Framework: ${lv.week?'week '+lv.week:'base'} level, CPC target A$${(+lv.cpcAUD).toFixed(2)} (€${(+lv.cpcEUR).toFixed(2)})<br>≈ ${N(t.eur/(+lv.cpcEUR))} link clicks at target`:''}${t.note?'<br>'+esc(t.note):''}</span></div>`}).join('')}</div>
-  <p class="small">AUD and USD at the rates on the Rates &amp; data tab. Framework level is the week whose budget is closest to the tier; the base campaign sits below the framework's €2,700 base, so it uses the base CPC target.</p></div></section>`:'';
+ const cpcCur=r=>cur==='USD'?'US$'+(+r.cpcUSD).toFixed(2):cur==='EUR'?'€'+(+r.cpcEUR).toFixed(2):'A$'+(+r.cpcAUD).toFixed(2);
+ const cpcNum=r=>cur==='USD'?+r.cpcUSD:cur==='EUR'?+r.cpcEUR:+r.cpcAUD;
+ const tierSec=tiers.length?`<section class="band"><div class="wrap"><h2>Campaign tiers</h2><div class="kpis">${tiers.map(t=>{const aud=toAUD(t.eur,'EUR'),lv=lvl(t.eur);
+  const amt=cur==='USD'?aud/R().usdAud:cur==='EUR'?+t.eur:aud;
+  return`<div class="kpi"><b>${money(aud)}</b><span><strong>${esc(t.name)}</strong>${cur==='EUR'?'':` · set at €${N(t.eur)}`}${lv?`<br>Framework: ${lv.week?'week '+lv.week:'base'} level, CPC target ${cpcCur(lv)}<br>≈ ${N(amt/cpcNum(lv))} link clicks at target`:''}${t.note?'<br>'+esc(t.note):''}</span></div>`}).join('')}</div>
+  <p class="small">Tiers are set in euros and shown in the currency chosen at the top (rates from the Rates &amp; data tab). Framework level is the week whose budget is closest to the tier; the base campaign sits below the framework's €2,700 base, so it uses the base CPC target. The tiers are also marked in the framework table below.</p></div></section>`:'';
  return`<section class="band"><div class="wrap"><h1>Digital marketing</h1>
  <p class="sub">Intellijend (Meta) campaigns. CPC = spend ÷ link clicks, in your chosen currency. "Framework" shows the furthest week of the scaling framework whose CPC target the campaign meets.</p>
  <div class="kpis"><div class="kpi"><b>${money(spent)}</b><span>Spent across ${cs.length} campaigns</span></div>
