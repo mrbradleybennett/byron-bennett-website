@@ -142,7 +142,11 @@ const upBox=(attr,id)=>`<label class="btn sm" style="min-height:34px;padding:0 1
 const COLS=['tracks','licences','costs','revenue','snapshots','files','monthly','campaigns'];
 const S={tracks:[],licences:[],costs:[],revenue:[],snapshots:[],files:[],monthly:[],campaigns:[],scaling:null,rates:{ratePerM:4000,usdAud:1.432,eurAud:1.61},loaded:new Set(),db:null,assets:null,canEdit:false,ready:false};
 let cur='AUD';try{cur=localStorage.getItem('bbcur')||'AUD'}catch(e){}
-const COSTCAT=['Beat licence','Production','Mixing & mastering','Artwork','Video','Ads & marketing','Distribution','Legal','Travel','Other'];
+const COSTCAT=['Beat licence','Production','Mixing & mastering','Artwork','Video','Ads & marketing','Distribution','Studio & equipment','Industry & networking','Software & subscriptions','Merch','Legal','Travel','LA living & travel','Bank & FX fees','Other'];
+/* cost scope toggles (Financial › Actuals): LA living & travel, and experiment-era history */
+let CSCOPE={living:true,era:true};try{CSCOPE={...CSCOPE,...JSON.parse(localStorage.getItem('bbcscope')||'{}')}}catch(e){}
+const costOK=c=>(CSCOPE.living||c.category!=='LA living & travel')&&(CSCOPE.era||c.era!=='experiment');
+const CST=()=>S.costs.filter(costOK);
 const REVSRC=['DistroKid (streaming)','DistroKid withdrawal','APRA AMCOS','Sync','Live','Merch','Other'];
 const today=()=>new Date().toISOString().slice(0,10);
 const R=()=>S.rates;
@@ -210,10 +214,10 @@ function vOverview(){
  const ts=S.tracks.filter(t=>t.status!=='unreleased');if(!S.tracks.length)return emptyCat();
  const rs=ts.map(roll).filter(r=>r.s).sort((a,b)=>(b.f?b.f[1]:0)-(a.f?a.f[1]:0));
  const tot=k=>rs.reduce((a,r)=>a+(typeof k==='function'?k(r):r[k]),0);
- const gen=S.costs.filter(c=>!c.trackId);const genPaid=sumAUD(gen.filter(c=>c.status!=='committed')),genCom=sumAUD(gen.filter(c=>c.status==='committed'));
+ const gen=CST().filter(c=>!c.trackId);const genPaid=sumAUD(gen.filter(c=>c.status!=='committed')),genCom=sumAUD(gen.filter(c=>c.status==='committed'));
  const genRev=sumAUD(earnRev(S.revenue.filter(r=>!r.trackId)));
  const dk=S.revenue.filter(r=>r.dkPlays>0),dkRate=dk.length?dk.reduce((a,r)=>a+(+r.amount||0),0)/dk.reduce((a,r)=>a+(+r.dkPlays||0),0)*1e6:0;
- const allPaid=sumAUD(S.costs.filter(c=>c.status!=='committed')),allCom=sumAUD(S.costs.filter(c=>c.status==='committed'));
+ const allPaid=sumAUD(CST().filter(c=>c.status!=='committed')),allCom=sumAUD(CST().filter(c=>c.status==='committed'));
  const L=[0,1,2].map(i=>tot(r=>r.f?r.f[i]:r.streams));
  const est=tot('est'),fRev=tot(r=>r.fRev?r.fRev[1]:r.est),cr=catRate(),actTot=tot('actual');
  const last=rs.map(r=>r.s.date).sort().pop();
@@ -374,7 +378,7 @@ function vMarketing(){
  const withC=cs.filter(c=>+c.clicks>20),best=withC.slice().sort((a,b)=>cpcOf(a)-cpcOf(b))[0];
  const byT={};for(const c of S.campaigns){const k=c.trackId||'';(byT[k]=byT[k]||[]).push(c)}
  const tRows=Object.entries(byT).map(([id,l])=>{const sp=l.reduce((a,c)=>a+cAUD(c),0),cl=l.reduce((a,c)=>a+(+c.clicks||0),0);
-   const t=S.tracks.find(x=>x.id===id),ledg=sumAUD(S.costs.filter(c=>c.trackId===id&&/meta/i.test(c.description||'')));const r=t?roll(t):null;
+   const t=S.tracks.find(x=>x.id===id),ledg=sumAUD(S.costs.filter(c=>c.trackId===id&&(/meta|facebk|facebook/i.test(c.description||'')||/Meta ad charge/.test(c.note||''))));const r=t?roll(t):null;
    return{id,t,sp,cl,cpc:cl?sp/cl:0,ledg,streams:r?r.streams:0,n:l.length}}).sort((a,b)=>b.sp-a.sp);
  const tTable=tRows.map(x=>`<tr><td>${x.t?`<a href="#track-${esc(x.id)}">${esc(x.t.title)}</a>`:'—'}</td><td class="num">${x.n}</td><td class="num">${money(x.sp)}</td><td class="num">${N(x.cl)}</td><td class="num"><b>${x.cpc?cents(x.cpc):'—'}</b></td><td class="num">${x.streams&&x.sp?cents(x.sp/x.streams*1000):'—'}</td><td class="num">${x.ledg?money(x.ledg):'—'}</td><td class="num ${Math.abs(x.sp-x.ledg)>50?'neg':''}">${x.ledg?money(x.sp-x.ledg):'—'}</td></tr>`).join('');
  const tiers=((sc&&sc.tiers)||[]).map(t=>/^base/i.test(t.name)&&FWR.length?{...t,eur:+FWR[0].budgetEUR}:t); /* the base campaign tier is the framework's base budget */
@@ -415,8 +419,8 @@ function vMarketing(){
  <div class="kpi"><b>${clicks?cents(spent/clicks):'—'}</b><span>Blended CPC</span></div>
  <div class="kpi"><b>${best?cents(cpcOf(best)):'—'}</b><span>Best CPC${best?' · '+esc(best.name.replace(/^\[intellijend\]\s*byron-bennett\s*-\s*/i,'')):''}</span></div>
  <div class="kpi"><b>${act.length}</b><span>Active now${act.length?' · '+money(act.reduce((a,c)=>a+cBud(c)-cAUD(c),0))+' budget left':''}</span></div></div></div></section>
- <section class="band"><div class="wrap"><h2>By track</h2><div class="scroll"><table><thead><tr><th>Track</th><th class="num">Campaigns</th><th class="num">Spent</th><th class="num">Link clicks</th><th class="num">CPC</th><th class="num">Ad spend per 1K Spotify streams to date</th><th class="num">Meta ads in costs ledger</th><th class="num">Difference</th></tr></thead><tbody>${tTable}</tbody></table></div>
- <p class="small">"Meta ads in costs ledger" is what the P&amp;L currently counts (from the Google Sheet). A difference means the ledger and Intellijend disagree; campaign figures don't change the P&amp;L on their own.</p></div></section>
+ <section class="band"><div class="wrap"><h2>By track</h2><div class="scroll"><table><thead><tr><th>Track</th><th class="num">Campaigns</th><th class="num">Spent</th><th class="num">Link clicks</th><th class="num">CPC</th><th class="num">Ad spend per 1K Spotify streams to date</th><th class="num">Meta ad charges (bank)</th><th class="num">Difference</th></tr></thead><tbody>${tTable}</tbody></table></div>
+ <p class="small">"Meta ad charges (bank)" are the Facebook charges on the Macquarie and Wise accounts, allocated to tracks by which campaigns were running that day. They are what the P&amp;L counts; Facebook bills in arrears, so the split by track is approximate.</p></div></section>
  <section class="band"><div class="wrap"><h2>Campaigns</h2>${cs.length?`<div class="scroll"><table>${campHead(true,true)}<tbody>${campRows(cs,true)}
  <tr class="tot"><td>Total</td><td></td><td></td><td></td><td></td><td class="num">${money(spent)}</td><td class="num">${money(cs.reduce((a,c)=>a+cBud(c),0))}</td><td class="num">${N(clicks)}</td><td class="num">${clicks?cents(spent/clicks):''}</td><td></td></tr></tbody></table></div>`:'<p class="empty">No campaigns yet.</p>'}
  ${S.campaigns.some(c=>c.asOf)?`<p class="small">Figures as of ${D(S.campaigns.map(c=>c.asOf||'').sort().pop())}, from Intellijend screenshots.</p>`:''}</div></section>
@@ -473,7 +477,7 @@ let pMonth='',pdOpen=false;
 document.addEventListener('toggle',e=>{if(e.target.id==='pmDetails')pdOpen=e.target.open},true);
 /* monthly P&L series for the current filter: paid costs by cost date, earned revenue by date (DistroKid by sale month; withdrawals excluded) */
 function pnlSeries(){const f=x=>!mFilter||(mFilter==='_'?!x.trackId:x.trackId===mFilter);
- const cs=S.costs.filter(f).filter(c=>c.status!=='committed'&&c.date),rv=earnRev(S.revenue.filter(f)).filter(r=>r.date);
+ const cs=CST().filter(f).filter(c=>c.status!=='committed'&&c.date),rv=earnRev(S.revenue.filter(f)).filter(r=>r.date);
  const all=[...cs,...rv].map(x=>x.date.slice(0,7)).filter(m=>/^\d{4}-\d\d$/.test(m)&&m<=today().slice(0,7)).sort();if(!all.length)return[];
  const ms=monthsBetween(all[0],today().slice(0,7));let cum=0;
  return ms.map(m=>{const c=sumAUD(cs.filter(x=>x.date.slice(0,7)===m)),r=sumAUD(rv.filter(x=>x.date.slice(0,7)===m));cum+=r-c;return{m,c,r,p:r-c,cum}})}
@@ -585,7 +589,7 @@ function fpChart(svg){const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)retur
  svg.style.color=C('--ink');svg.innerHTML=g}
 /* net position: revenue earned less costs paid to date (actuals), plus estimated earnings DistroKid hasn't reported yet (whole catalogue only). The forecast P&L starts here. */
 function actualNet(all){const f=x=>all||!mFilter||(mFilter==='_'?!x.trackId:x.trackId===mFilter);
- const paid=S.costs.filter(f).filter(c=>c.status!=='committed'),rev=earnRev(S.revenue.filter(f));
+ const paid=CST().filter(f).filter(c=>c.status!=='committed'),rev=earnRev(S.revenue.filter(f));
  const off=paid.filter(c=>!/^\d{4}-\d\d/.test(c.date||'')||c.date.slice(0,7)>today().slice(0,7));
  return{actual:sumAUD(rev)-sumAUD(paid),offChart:sumAUD(off)}}
 function netPos(){const A=actualNet(false);const actual=A.actual;if(mFilter)return{actual,est:0,total:actual,months:'',offChart:A.offChart};
@@ -631,17 +635,18 @@ function vForecast(){const F=forecastData();
 
 function vMoney(){
  const f=x=>!mFilter||(mFilter==='_'?!x.trackId:x.trackId===mFilter);
- const cs=S.costs.filter(f).sort((a,b)=>(b.date||'').localeCompare(a.date||'')),rv=S.revenue.filter(f).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+ const cs=CST().filter(f).sort((a,b)=>(b.date||'').localeCompare(a.date||'')),rv=S.revenue.filter(f).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
  const E=S.canEdit;
  return`<section class="band"><div class="wrap"><div class="head"><h1>Financial</h1>
  <label style="min-width:220px">Show<select id="mFilter"><option value="">All tracks</option><option value="_" ${mFilter==='_'?'selected':''}>Catalogue-wide only</option>${[...S.tracks].sort(byRel).map(t=>`<option value="${esc(t.id)}" ${mFilter===t.id?'selected':''}>${esc(t.title)}</option>`).join('')}</select></label></div>${moneySub(false)}
+ <div class="chk" style="margin:0 0 6px"><span class="small" style="font-weight:600;color:var(--ink)">Include</span>${(()=>{const L=sumAUD(S.costs.filter(c=>c.category==='LA living & travel'&&c.status!=='committed')),X=sumAUD(S.costs.filter(c=>c.era==='experiment'));return`<label><input type="checkbox" data-cscope="living" ${CSCOPE.living?'checked':''}> LA living &amp; travel (${money(L)})</label><label><input type="checkbox" data-cscope="era" ${CSCOPE.era?'checked':''}> Experiment-era history, 2022–23 (${money(X)})</label>`})()}</div>
  <div class="kpis"><div class="kpi"><b>${money(sumAUD(cs.filter(c=>c.status!=='committed')))}</b><span>Costs paid</span></div><div class="kpi"><b>${money(sumAUD(cs.filter(c=>c.status==='committed')))}</b><span>Costs committed</span></div><div class="kpi"><b>${money(sumAUD(earnRev(rv)))}</b><span>Revenue received</span></div>${(()=>{const NP=netPos();return`<div class="kpi"><b class="${NP.total<0?'neg':'pos'}">${money(NP.total)}</b><span>Net position${mFilter?' (this filter, actuals only)':''}<br>${money(NP.actual)} actual${NP.est?` + ${money(NP.est)} earned, not yet reported by DistroKid (${NP.months})`:''}${NP.offChart?`<br><span class="small">Includes ${money(NP.offChart)} of paid costs with no date (or a future date), which the chart can't place.</span>`:''}</span></div>`})()}</div></div></section>
  ${(()=>{const d=pnlSeries();if(!d.length)return'';const last=d[d.length-1];return`<section class="band"><div class="wrap"><h2>Costs, revenue and profit over time</h2>
  <div class="fig" style="min-height:360px"><svg id="pchart" role="img" aria-label="Monthly revenue and costs with cumulative profit"></svg></div>
  <div class="legend"><span><i style="background:var(--good)"></i>Revenue earned that month</span><span><i style="background:var(--acc)"></i>Costs paid that month</span><span><i style="background:var(--mut);width:2px;height:12px"></i>Released</span><span><i style="background:var(--teal);width:2px;height:12px"></i>Planned release</span><span><i style="background:var(--teal);height:3px;vertical-align:3px"></i>Cumulative profit (${money(last.cum)} to ${new Date(last.m+'-01T00:00:00').toLocaleDateString('en-AU',{month:'short',year:'numeric'})})</span></div>
  ${(()=>{const x=pMonth&&d.find(y=>y.m===pMonth);if(!x)return`<p class="small" style="margin-top:8px">Click a month in the chart (or in the monthly figures) to see what's in it.</p>`;
   const f=y=>!mFilter||(mFilter==='_'?!y.trackId:y.trackId===mFilter);
-  const cc=S.costs.filter(f).filter(c=>c.status!=='committed'&&(c.date||'').slice(0,7)===x.m).sort((a,b)=>toAUD(b.amount,b.currency)-toAUD(a.amount,a.currency));
+  const cc=CST().filter(f).filter(c=>c.status!=='committed'&&(c.date||'').slice(0,7)===x.m).sort((a,b)=>toAUD(b.amount,b.currency)-toAUD(a.amount,a.currency));
   const rr=earnRev(S.revenue.filter(f)).filter(r=>(r.date||'').slice(0,7)===x.m).sort((a,b)=>toAUD(b.amount,b.currency)-toAUD(a.amount,a.currency));
   const row=y=>`<tr><td>${y.trackId?`<a href="#track-${esc(y.trackId)}">${esc(tname(y.trackId))}</a>`:'Catalogue-wide'}</td><td>${esc(y.category||y.source||'')}</td><td>${esc(y.description||'')}</td><td class="num">${raw(y.amount,y.currency)}</td><td class="num">${money(toAUD(y.amount,y.currency))}</td></tr>`;
   const tbl=(l,tot)=>l.length?`<div class="scroll"><table><thead><tr><th>Track</th><th>Type</th><th>Description</th><th class="num">Amount</th><th class="num">${cur}</th></tr></thead><tbody>${l.map(row).join('')}<tr class="tot"><td>Total</td><td></td><td></td><td></td><td class="num">${money(tot)}</td></tr></tbody></table></div>`:'<p class="empty">None.</p>';
@@ -823,6 +828,7 @@ document.addEventListener('click',e=>{
 document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeM()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeM()});
 document.addEventListener('change',e=>{if(e.target.id==='mFilter'){mFilter=e.target.value;render()}
+ if(e.target.dataset&&e.target.dataset.cscope){CSCOPE[e.target.dataset.cscope]=e.target.checked;try{localStorage.setItem('bbcscope',JSON.stringify(CSCOPE))}catch(x){}render()}
  if(e.target.closest&&e.target.closest('#fcF')){const fd=new FormData(e.target.closest('#fcF'));const mk=+fd.get('mkt')||0;FC.mkt=mk;if(mk>0)FC.mktSaved=mk;if(mk>0&&FC.scen&&FC.scen[0]==='n')FC.scen='';FC.oh=+fd.get('oh')||0;FC.months=+fd.get('months')||12;saveFC();render()}
  if(e.target.dataset&&e.target.dataset.tshow){tShow[e.target.dataset.tshow]=e.target.checked;try{localStorage.setItem('bbtshow',JSON.stringify(tShow))}catch(x){}render()}});
 async function uploadFiles(fs,target){
@@ -863,14 +869,16 @@ function stage(txt,label){try{const j=JSON.parse(txt);const parts=COLS.filter(c=
 ACT['import-paste']=()=>{const t=document.getElementById('importTxt');if(t&&t.value.trim())stage(t.value,'pasted data');else toast('Paste the data first')};
 document.getElementById('importIn').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
  try{const j=JSON.parse(await f.text());const parts=COLS.filter(c=>Array.isArray(j[c])&&j[c].length).map(c=>j[c].length+' '+c);
-  if(!parts.length&&!j.rates&&!j.scaling)throw new Error('no records found');pendingImport={data:j,summary:'Ready to import from '+f.name+': '+(parts.join(', ')||'')+(j.rates?(parts.length?', ':'')+'rates':'')+(j.scaling?', scaling framework':'')+'.'};render()}
+  const dels=j.delete?COLS.filter(c=>Array.isArray(j.delete[c])&&j.delete[c].length).map(c=>'delete '+j.delete[c].length+' '+c):[];
+  if(!parts.length&&!j.rates&&!j.scaling&&!dels.length)throw new Error('no records found');pendingImport={data:j,summary:'Ready to import from '+f.name+': '+[...parts,...dels].join(', ')+(j.rates?', rates':'')+(j.scaling?', scaling framework':'')+'.'};render()}
  catch(err){toast('Could not read that file: '+err.message)}});
 async function importGo(){if(!pendingImport)return;const j=pendingImport.data;const ops=[];
+ for(const c of COLS)for(const id of (j.delete&&Array.isArray(j.delete[c])?j.delete[c]:[]))if(/^[\w.~:@+-]+$/.test(String(id)))ops.push([dref(c,String(id)),null]);
  for(const c of COLS)for(const r of (Array.isArray(j[c])?j[c]:[]))if(r&&r.id&&/^[\w.~:@+-]+$/.test(r.id)){const d={...r};delete d.id;ops.push([dref(c,r.id),d])}
  if(j.rates&&typeof j.rates==='object')ops.push([dref('config','rates'),j.rates]);
  if(j.scaling&&typeof j.scaling==='object')ops.push([dref('config','scaling'),j.scaling]);
  if(j.access&&Array.isArray(j.access.editors))ops.push([dref('config','access'),{editors:j.access.editors.map(x=>String(x).toLowerCase())}]);
- try{for(let k=0;k<ops.length;k+=400){const b=writeBatch(fs);for(const [rf,d] of ops.slice(k,k+400))b.set(rf,d,{merge:true});await b.commit()}
+ try{for(let k=0;k<ops.length;k+=400){const b=writeBatch(fs);for(const [rf,d] of ops.slice(k,k+400)){if(d===null)b.delete(rf);else b.set(rf,d,{merge:true})}await b.commit()}
   toast('Imported '+ops.length+' records');pendingImport=null;location.hash='overview'}catch(err){toast('Import failed: '+err.message)}}
 document.getElementById('dkIn').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{parseDK(await f.text(),f.name)}catch(err){toast('Could not read that report: '+err.message)}});
 document.getElementById('outBtn').addEventListener('click',()=>signOut(auth));
