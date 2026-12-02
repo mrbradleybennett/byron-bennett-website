@@ -321,14 +321,18 @@ function ledger(items,kind,showTrack){
  ${items.map(x=>`<tr><td>${D(x.date)}</td>${showTrack?`<td>${x.trackId?`<a href="#track-${esc(x.trackId)}">${esc(tname(x.trackId))}</a>`:'Catalogue-wide'}</td>`:''}<td>${esc(kind==='cost'?x.category:x.source)}</td><td>${esc(x.description||'')}</td>${kind==='cost'?`<td><span class="tag ${x.status==='committed'?'warn':''}">${esc(x.status||'paid')}</span></td>`:''}<td class="num">${raw(x.amount,x.currency)}</td><td class="num">${money(toAUD(x.amount,x.currency))}</td>${E?`<td><button class="sm" data-act="${kind}-edit" data-id="${esc(x.id)}">Edit</button></td>`:''}</tr>`).join('')}
  <tr class="tot"><td>Total</td>${showTrack?'<td></td>':''}<td></td><td></td>${kind==='cost'?'<td></td>':''}<td></td><td class="num">${money(sumAUD(items))}</td>${E?'<td></td>':''}</tr></tbody></table></div>`}
 
+let lSort={k:'',d:1};try{lSort={...lSort,...JSON.parse(localStorage.getItem('bblsort')||'{}')}}catch(e){}
 function vLicences(){
  const E=S.canEdit,ts=[...S.tracks].sort(byRel);
- const rows=ts.map(t=>{const ls=licOf(t.id);const r=roll(t);const lim=ls.filter(l=>l.status!=='superseded');
+ const items=ts.map(t=>{const ls=licOf(t.id);const r=roll(t);const lim=ls.filter(l=>l.status!=='superseded');
   const cell=f=>lim.map(l=>f(l)).filter(Boolean).map(x=>`<div>${x}</div>`).join('')||'<span class="small">—</span>';
   const live=lim.filter(l=>l.status!=='pending'&&l.kind!=='Remix agreement'),beatLic=lim.filter(l=>l.kind!=='Remix agreement');
   const unl=live.some(l=>!+l.cap),exc=live.some(l=>l.exclusive==='yes'),excPend=lim.some(l=>l.status==='pending'&&l.exclusive==='yes');
   const tick='<span class="yes" title="Yes" aria-label="Yes">✓</span>',cross='<span class="no" title="No" aria-label="No">✗</span>';
-  return`<tr><td><a href="#track-${esc(t.id)}">${esc(t.title)}</a><br><span class="small">${esc(t.status||'')} · ${D(t.release)}</span></td>
+  const caps=live.map(l=>+l.cap).filter(Boolean),cancels=lim.map(l=>l.cancelEnds).filter(x=>/^\d{4}-/.test(x||'')).sort();
+  const keys={title:t.title.toLowerCase(),unl:beatLic.length?(unl?1:0):'',exc:beatLic.length?(exc?2:excPend?1:0):'',producer:String((lim[0]||{}).producer||'').toLowerCase(),type:String((lim[0]||{}).type||'').toLowerCase(),
+   limits:beatLic.length?(caps.length?Math.min(...caps):1e12):'',master:ms(t),publishing:String(t.publishingSplit||'').toLowerCase(),cancel:cancels[0]||'',fee:lim.reduce((a,l)=>a+(+l.fee?toAUD(l.fee,l.currency):0),0),files:S.files.filter(f=>f.trackId===t.id||lim.some(l=>l.id===f.licenceId)).length};
+  return{keys,t,html:`<tr><td><a href="#track-${esc(t.id)}">${esc(t.title)}</a><br><span class="small">${esc(t.status||'')} · ${D(t.release)}</span></td>
   <td class="mark">${beatLic.length?(unl?tick:''):''}</td>
   <td class="mark">${beatLic.length?(exc?tick:cross+(excPend?'<br><span class="small">pending</span>':'')):''}</td>
   <td>${ls.length?cell(l=>esc([l.beat?'“'+l.beat+'”':'',l.producer].filter(Boolean).join(' · '))):'<span class="tag warn">No licence on file</span>'}</td>
@@ -337,9 +341,12 @@ function vLicences(){
   <td>${esc(t.masterSplit||'Byron '+ms(t)+'%')}</td><td>${esc(t.publishingSplit||'')||cell(l=>esc(l.publishing||''))}</td>
   <td>${cell(l=>l.cancelEnds?D(l.cancelEnds):'')}</td>
   <td class="num">${cell(l=>l.fee!==''&&l.fee!==undefined?raw(l.fee,l.currency):'')}</td>
-  <td class="num">${S.files.filter(f=>f.trackId===t.id||lim.some(l=>l.id===f.licenceId)).length||''}</td></tr>`}).join('');
+  <td class="num">${S.files.filter(f=>f.trackId===t.id||lim.some(l=>l.id===f.licenceId)).length||''}</td></tr>`}});
+ if(lSort.k){const emp=v=>v===''||v===0&&['fee','files'].includes(lSort.k);items.sort((a,b)=>{const x=a.keys[lSort.k],y=b.keys[lSort.k];if(emp(x)!==emp(y))return emp(x)?1:-1;return(x<y?-1:x>y?1:0)*lSort.d||a.t.title.localeCompare(b.t.title)})}
+ const rows=items.map(i=>i.html).join('');
+ const lh=(k,l,cls)=>`<th${cls?` class="${cls}"`:''} aria-sort="${lSort.k===k?(lSort.d>0?'ascending':'descending'):'none'}"><button class="sortbtn" data-lsort="${k}">${l}${lSort.k===k?(lSort.d>0?' ▲':' ▼'):''}</button></th>`;
  return`<section class="band"><div class="wrap"><div class="head"><div><h1>Licences &amp; splits</h1><p class="sub">Every beat licence, producer and remix agreement, with each track's master and publishing splits and the usage limits that apply.</p></div>${E?'<button class="pri" data-act="lic-new">Add licence</button>':''}</div>
- <div class="scroll"><table class="stack"><thead><tr><th>Track</th><th class="mark">Unlimited</th><th class="mark">Exclusive</th><th>Beat &amp; producer</th><th>Licence</th><th>Limits</th><th>Master split</th><th>Publishing</th><th>Cancel window</th><th class="num">Fee</th><th class="num">Files</th></tr></thead><tbody>${rows}</tbody></table></div>
+ <div class="scroll"><table class="stack"><thead><tr>${lh('title','Track')}${lh('unl','Unlimited','mark')}${lh('exc','Exclusive','mark')}${lh('producer','Beat &amp; producer')}${lh('type','Licence')}${lh('limits','Limits')}${lh('master','Master split')}${lh('publishing','Publishing')}${lh('cancel','Cancel window')}${lh('fee','Fee','num')}${lh('files','Files','num')}</tr></thead><tbody>${rows}</tbody></table></div>
  <p class="small">Superseded licences are hidden here; they stay on each track's page.</p></div></section>`}
 let mFilter='',dkPending=null;
 function parseDK(txt,label){
@@ -523,6 +530,7 @@ const ARM=new Set(['file-del','mdel','import-go']);
 let fileTarget=null;
 document.addEventListener('click',e=>{
  const c=e.target.closest('[data-cur]');if(c){cur=c.dataset.cur;try{localStorage.setItem('bbcur',cur)}catch(x){}render();return}
+ const lso=e.target.closest('[data-lsort]');if(lso){const k=lso.dataset.lsort;const d0=['unl','exc','fee','files','master'].includes(k)?-1:1;lSort=lSort.k!==k?{k,d:d0}:lSort.d===d0?{k,d:-d0}:{k:'',d:1};try{localStorage.setItem('bblsort',JSON.stringify(lSort))}catch(x){}render();return}
  const so=e.target.closest('[data-tsort]');if(so){const k=so.dataset.tsort;const d0=['streams','lifetime','licences','release'].includes(k)?-1:1;tSort=tSort.k!==k?{k,d:d0}:tSort.d===d0?{k,d:-d0}:{k:'',d:1};try{localStorage.setItem('bbtsort',JSON.stringify(tSort))}catch(x){}render();return}
  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;if(!ACT[a])return;if(b.tagName==='A')e.preventDefault();
  if(ARM.has(a)&&!b.dataset.armed){b.dataset.armed='1';b.dataset.txt=b.textContent;b.textContent='Confirm';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent=b.dataset.txt}},4000);return}
