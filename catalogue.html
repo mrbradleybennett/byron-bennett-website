@@ -810,10 +810,10 @@ let fileTarget=null;
 document.addEventListener('click',e=>{
  const c=e.target.closest('[data-cur]');if(c){cur=c.dataset.cur;try{localStorage.setItem('bbcur',cur)}catch(x){}render();return}
  const lso=e.target.closest('[data-lsort]');if(lso){const k=lso.dataset.lsort;const d0=['unl','exc','fee','files','master'].includes(k)?-1:1;lSort=lSort.k!==k?{k,d:d0}:lSort.d===d0?{k,d:-d0}:{k:'',d:1};try{localStorage.setItem('bblsort',JSON.stringify(lSort))}catch(x){}render();return}
- const restoreMkt=()=>{if(FC.mkt===0&&FC.mktSaved!=null)FC.mkt=FC.mktSaved};
+ const restoreMkt=()=>{if(!(+FC.mkt>0))FC.mkt=+FC.mktSaved>0?+FC.mktSaved:4800};
  const fw=e.target.closest('[data-fcwin]');if(fw){FC.win=+fw.dataset.fcwin;FC.gS=null;FC.gR=null;FC.scen='';restoreMkt();saveFC();render();return}
  const fsc=e.target.closest('[data-fcscen]');if(fsc){const k=fsc.dataset.fcscen,v=+k.slice(1);
-  if(k[0]==='g'){restoreMkt();FC.gS=v;FC.gR=v}else{if(FC.mkt!==0)FC.mktSaved=FC.mkt;FC.mkt=0;FC.gS=-v;FC.gR=-v}
+  if(k[0]==='g'){restoreMkt();FC.gS=v;FC.gR=v}else{if(+FC.mkt>0)FC.mktSaved=+FC.mkt;FC.mkt=0;FC.gS=-v;FC.gR=-v}
   FC.scen=k;saveFC();render();return}
  const pmc=e.target.closest('[data-pmonth]');if(pmc){e.preventDefault();pMonth=pMonth===pmc.dataset.pmonth?'':pmc.dataset.pmonth;render();return}
  const cso=e.target.closest('[data-csort]');if(cso){const k=cso.dataset.csort;const d0=['spent','budget','clicks','start'].includes(k)?-1:1;cSort=cSort.k!==k?{k,d:d0}:cSort.d===d0?{k,d:-d0}:{k:'',d:1};try{localStorage.setItem('bbcsort',JSON.stringify(cSort))}catch(x){}render();return}
@@ -847,7 +847,7 @@ document.addEventListener('submit',async e=>{
   for(const [k,v] of fd.entries()){if(!k.startsWith('m__')||v==='')continue;const id=k.slice(3);try{await put('monthly',id+'_'+m,{trackId:id,month:m,streams:+v});n++}catch(err){toast('Failed on '+tname(id)+': '+err.message)}}
   toast('Saved '+n+' track'+(n===1?'':'s')+' for '+m)}
  if(e.target.id==='fcF'){e.preventDefault();const fd=new FormData(e.target);const F0=forecastData();const gS=+fd.get('gS'),gR=+fd.get('gR');
-  FC.gS=Math.abs(gS-F0.dS*100)<.05?null:gS;FC.gR=Math.abs(gR-F0.dR*100)<.05?null:gR;FC.scen='';FC.mkt=+fd.get('mkt')||0;FC.oh=+fd.get('oh')||0;FC.months=+fd.get('months')||12;saveFC();render();return}
+  FC.gS=Math.abs(gS-F0.dS*100)<.05?null:gS;FC.gR=Math.abs(gR-F0.dR*100)<.05?null:gR;FC.scen='';FC.mkt=+fd.get('mkt')||0;if(FC.mkt>0)FC.mktSaved=FC.mkt;FC.oh=+fd.get('oh')||0;FC.months=+fd.get('months')||12;saveFC();render();return}
  if(e.target.id==='scaleF'){e.preventDefault();const fd=new FormData(e.target);const b=+fd.get('baseEUR'),st=+fd.get('stepEUR');if(!(b>0)||st<0){toast('Enter a base above 0 and a scale amount of 0 or more');return}
   try{await setDoc(dref('config','scaling'),{baseEUR:b,stepEUR:st,updated:today()},{merge:true});toast('Framework updated')}catch(err){toast('Save failed: '+err.message)}}
  if(e.target.id==='ratesF'){e.preventDefault();const fd=new FormData(e.target);const v={ratePerM:+fd.get('ratePerM'),usdAud:+fd.get('usdAud'),eurAud:+fd.get('eurAud'),updated:today()};
