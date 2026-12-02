@@ -131,7 +131,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 <header><div class="bar">
 <div class="brand"><i></i>Byron Bennett · Catalogue</div>
 <nav id="nav">
-<a href="#overview">Overview</a><a href="#tracks">Tracks</a><a href="#licences">Licences</a><a href="#marketing">Marketing</a><a href="#popularity">Popularity</a><a href="#money">Financial</a><a href="#rates">Rates &amp; data</a>
+<a href="#overview">Overview</a><a href="#tracks">Tracks</a><a href="#licences">Licences</a><a href="#marketing">Marketing</a><a href="#money">Financial</a><a href="#rates">Rates &amp; data</a>
 </nav>
 <div class="seg" id="curSeg" aria-label="Currency"><button data-cur="AUD">AUD</button><button data-cur="USD">USD</button><button data-cur="EUR">EUR</button></div>
 <span class="small" id="who"></span><button class="sm" id="outBtn" hidden>Sign out</button>
@@ -209,7 +209,7 @@ function popSection(){
  const E=S.canEdit,art=popOf('artist'),la=art[art.length-1],pa=art[art.length-2];
  const ts=S.tracks.filter(t=>t.status==='released').sort(byRel);
  const rows=ts.map(t=>{const p=popOf(t.id);return{t,l:p[p.length-1],p:p[p.length-2]}}).filter(x=>x.l).sort((a,b)=>+b.l.popularity-+a.l.popularity);
- if(!la&&!rows.length&&!E)return`<section class="band"><div class="wrap"><h1>Spotify popularity</h1><p class="empty">No popularity readings yet.</p></div></section>`;
+ if(!la&&!rows.length&&!E)return`<section class="band"><div class="wrap">${ovSub(true)}<h1>Spotify popularity</h1><p class="empty">No popularity readings yet.</p></div></section>`;
  const ch=(l,p)=>{if(!l||!p)return'—';const d=+l.popularity-+p.popularity;return d>0?`<span class="pos">+${d}</span>`:d<0?`<span class="neg">${d}</span>`:'0'};
  let spark='';if(art.length>1){const v=art.map(a=>+a.popularity),lo=Math.min(...v)-2,hi=Math.max(...v)+2,W=320,H=60;const pt=v.map((y,i)=>`${(i/(v.length-1)*W).toFixed(1)},${(H-(y-lo)/(hi-lo||1)*H).toFixed(1)}`).join(' ');
   spark=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:320px;height:60px;margin-top:10px" role="img" aria-label="Artist popularity over time"><polyline points="${pt}" fill="none" stroke="var(--acc)" stroke-width="2"/></svg>`}
@@ -218,7 +218,7 @@ function popSection(){
   <tr><td><b>Artist (Byron Bennett)</b></td><td><input type="number" min="0" max="100" step="1" name="p__artist" aria-label="Artist popularity"></td></tr>
   ${ts.map(t=>`<tr><td>${esc(t.title)}</td><td><input type="number" min="0" max="100" step="1" name="p__${esc(t.id)}" aria-label="${esc(t.title)} popularity"></td></tr>`).join('')}
   </tbody></table></div><div class="acts"><button class="pri" type="submit">Save popularity</button></div></form></details>`:'';
- return`<section class="band"><div class="wrap"><h1>Spotify popularity</h1><p class="sub">Spotify's 0–100 score, driven mostly by recent streams. Record it weekly, ideally once before and once after each release.</p>
+ return`<section class="band"><div class="wrap">${ovSub(true)}<h1>Spotify popularity</h1><p class="sub">Spotify's 0–100 score, driven mostly by recent streams. Record it weekly, ideally once before and once after each release.</p>
  <div class="kpis tight"><div class="kpi"><b>${la?N(la.popularity):'—'}</b><span>Artist popularity${la?' ('+D(la.date)+')':''}</span></div>
  <div class="kpi"><b>${ch(la,pa)}</b><span>Change since ${pa?D(pa.date):'last reading'}</span></div>
  <div class="kpi"><b>${art.length}</b><span>Readings recorded</span></div></div>${spark}
@@ -300,7 +300,7 @@ function vOverview(){
  const attn=[];
  for(const r of rs)for(const [k,v] of flags(r.t,r))if(k==='warn')attn.push(`<li><a href="#track-${esc(r.t.id)}">${esc(r.t.title)}</a> — ${esc(v)}</li>`);
  for(const t of S.tracks.filter(t=>t.status==='upcoming'))attn.push(`<li><a href="#track-${esc(t.id)}">${esc(t.title)}</a> — releases ${D(t.release)}${tags(flags(t,roll(t)).filter(f=>f[0]==='warn'))}</li>`);
- return`<section class="band"><div class="wrap">
+ return`<section class="band"><div class="wrap">${ovSub(false)}
  <h1>${M(L[1])} lifetime streams forecast across ${rs.length} tracks</h1>
  <p class="sub">Likely case from the latest snapshot (${D(last)}), range ${M(L[0])}–${M(L[2])}. ${cr?`Each track is projected at its own actual DistroKid earnings per 1M Spotify streams. Tracks DistroKid hasn't paid Spotify for yet use the catalogue actual, US$${N(cr)} per 1M at a full master share, scaled to Byron's share.`:`Estimates use US$${N(R().ratePerM)} per 1M streams until actuals are in, after the share of each master Byron doesn't own, before publishing.${dkRate?` DistroKid reports so far pay US$${N(dkRate)} per 1M plays across all stores.`:''}`}</p>
  <div class="kpis">
@@ -343,6 +343,7 @@ function licCell(t,r){const act=licOf(t.id).filter(l=>l.status!=='superseded');
  return act.map(l=>{const lim=limFor(l,t,r);return`<div style="margin-bottom:4px">${l.status==='pending'?'':`<span class="tag ${licTone(l,t,r)}">${esc(l.type||'Licence')}</span>`}${tags(lim)}</div>`}).join('')}
 
 /* ---------- tracks › roadmap ---------- */
+const ovSub=p=>`<div class="subnav" role="tablist"><a role="tab" href="#overview" class="${p?'':'on'}" aria-selected="${!p}">Summary</a><a role="tab" href="#overview-popularity" class="${p?'on':''}" aria-selected="${p}">Popularity</a></div>`;
 const tracksSub=rm=>`<div class="subnav" role="tablist"><a role="tab" href="#tracks" class="${rm?'':'on'}" aria-selected="${!rm}">List</a><a role="tab" href="#tracks-roadmap" class="${rm?'on':''}" aria-selected="${rm}">Roadmap</a></div>`;
 let RM={back:3,ahead:15,show:{produced:true,demo:true,idea:true,other:true}};try{RM={...RM,...JSON.parse(localStorage.getItem('bbrm')||'{}')}}catch(e){}
 const saveRM=()=>{try{localStorage.setItem('bbrm',JSON.stringify(RM))}catch(e){}};
@@ -837,7 +838,7 @@ function draw(){
  FWR=fwRows();
  let html;
  if(h.startsWith('track-'))html=vTrack(h.slice(6));
- else html=({tracks:vTracks,'tracks-roadmap':vRoadmap,licences:vLicences,marketing:vMarketing,'marketing-scaling':vMarketing,money:vMoney,'money-forecast':vForecast,rates:vRates,popularity:vPopularity}[h]||vOverview)();
+ else html=({tracks:vTracks,'tracks-roadmap':vRoadmap,licences:vLicences,marketing:vMarketing,'marketing-scaling':vMarketing,money:vMoney,'money-forecast':vForecast,rates:vRates,'overview-popularity':vPopularity}[h]||vOverview)();
  const y=window.scrollY,same=draw.last===h;draw.last=h;
  document.getElementById('main').innerHTML=html;
  if(same)window.scrollTo(0,y);
