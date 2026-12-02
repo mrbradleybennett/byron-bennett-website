@@ -475,6 +475,10 @@ function pnlSeries(){const f=x=>!mFilter||(mFilter==='_'?!x.trackId:x.trackId===
  const all=[...cs,...rv].map(x=>x.date.slice(0,7)).filter(m=>/^\d{4}-\d\d$/.test(m)&&m<=today().slice(0,7)).sort();if(!all.length)return[];
  const ms=monthsBetween(all[0],today().slice(0,7));let cum=0;
  return ms.map(m=>{const c=sumAUD(cs.filter(x=>x.date.slice(0,7)===m)),r=sumAUD(rv.filter(x=>x.date.slice(0,7)===m));cum+=r-c;return{m,c,r,p:r-c,cum}})}
+/* release markers: a vertical line at each release date (released = solid, planned = dashed), title written up the line */
+function relMarks(ms,x0,bw,top,bot,C){const rel=S.tracks.filter(t=>t.release&&['released','upcoming'].includes(t.status)&&ms.includes(t.release.slice(0,7))).sort((a,b)=>a.release.localeCompare(b.release));
+ return rel.map(t=>{const m=t.release.slice(0,7),i=ms.indexOf(m),x=x0+bw*(i+(+t.release.slice(8,10)-1)/dim(m)),up=t.status==='upcoming',c=up?C('--teal'):C('--mut');
+  return`<g><line x1="${x}" x2="${x}" y1="${top}" y2="${bot}" stroke="${c}" stroke-width="1.2" ${up?'stroke-dasharray="4 4"':''} opacity=".8"/><text transform="translate(${x+4},${top+4}) rotate(90)" font-size="11" fill="${c}">${esc(t.title)}</text><title>${esc(t.title)}: ${up?'planned for':'released'} ${D(t.release)}</title></g>`}).join('')}
 function pnlChart(svg){
  const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;const d=pnlSeries();if(!d.length){svg.innerHTML='';return}
  const cv=v=>cur==='USD'?v/R().usdAud:cur==='EUR'?v/R().eurAud:v;
@@ -494,18 +498,96 @@ function pnlChart(svg){
   if(x.c)g+=`<rect x="${X(i)+1}" y="${Y(0)}" width="${w}" height="${Math.max(1,Y(-x.c)-Y(0))}" rx="2" fill="${C('--acc')}"><title>${tt}</title></rect>`;
   if(i%every===0||i===d.length-1)g+=`<text x="${X(i)}" y="${H-8}" text-anchor="middle" font-size="12" fill="currentColor" opacity=".65">${lbl(x.m)}</text>`});
  g+=`<polyline fill="none" stroke="${C('--teal')}" stroke-width="2.5" points="${d.map((x,i)=>X(i)+','+Y(x.cum)).join(' ')}"/>`+d.map((x,i)=>`<circle cx="${X(i)}" cy="${Y(x.cum)}" r="3.5" fill="${C('--teal')}"><title>${lbl(x.m)}: cumulative profit ${money(x.cum)}</title></circle>`).join('');
+ g+=relMarks(d.map(x=>x.m),pl,bw,pt,H-pb,C);
  g+=d.map((x,i)=>`<rect data-pmonth="${x.m}" x="${pl+bw*i}" y="${pt}" width="${bw}" height="${H-pt-pb}" fill="transparent" style="cursor:pointer"><title>${lbl(x.m)}: revenue ${money(x.r)}, costs ${money(x.c)}, profit ${money(x.p)}. Click to see what's in it.</title></rect>`).join('');
  svg.style.color=C('--ink');svg.innerHTML=g}
+
+const moneySub=fc=>`<div class="subnav" role="tablist"><a role="tab" href="#money" class="${fc?'':'on'}" aria-selected="${!fc}">Actuals</a><a role="tab" href="#money-forecast" class="${fc?'on':''}" aria-selected="${fc}">Forecasts</a></div>`;
+/* ---------- forecast ---------- */
+let FC={win:3,months:12,gS:null,gR:null,mkt:4800,oh:72};try{FC={...FC,...JSON.parse(localStorage.getItem('bbfc')||'{}')}}catch(e){}
+const saveFC=()=>{try{localStorage.setItem('bbfc',JSON.stringify(FC))}catch(e){}};
+const dim=m=>new Date(+m.slice(0,4),+m.slice(5,7),0).getDate();
+const mlbl=(m,long)=>new Date(m+'-01T00:00:00').toLocaleDateString('en-AU',{month:long?'long':'short',year:long?'numeric':'2-digit'});
+/* monthly catalogue history: Spotify streams (DistroKid's Spotify plays where reported, else Spotify for Artists 28-day figures scaled to the month) and revenue (DistroKid all stores, months where Spotify is reported) */
+function histSeries(){const dk=S.revenue.filter(r=>r.saleMonth);const ms=new Set([...dk.map(r=>r.saleMonth),...S.monthly.map(x=>x.month)]);if(!ms.size)return[];
+ const all=[...ms].sort(),out=[];for(const m of monthsBetween(all[0],all[all.length-1])){const rs=dk.filter(r=>r.saleMonth===m),sp=rs.reduce((a,r)=>a+(+r.spPlays||0),0);
+  let st=null,src='';if(sp>0){st=sp;src='DistroKid'}else{const mm=S.monthly.filter(x=>x.month===m);if(mm.length){st=mm.reduce((a,x)=>a+(+x.streams||0),0)*dim(m)/28;src='Spotify for Artists'}}
+  const rev=sp>0?rs.reduce((a,r)=>a+toAUD(r.amount,r.currency),0):null;out.push({m,st,src,rev,part:sp>0?0:rs.reduce((a,r)=>a+toAUD(r.amount,r.currency),0)})}
+ let pS=null,pR=null;for(const x of out){if(x.st!=null){if(pS){const gap=monthsBetween(pS.m,x.m).length-1;x.gS=Math.pow(x.st/pS.st,1/gap)-1;x.gapS=gap}pS=x}
+  if(x.rev!=null){if(pR&&pR.rev>0){const gap=monthsBetween(pR.m,x.m).length-1;x.gR=Math.pow(x.rev/pR.rev,1/gap)-1;x.gapR=gap}pR=x}}
+ while(out.length&&out[0].st==null&&out[0].rev==null)out.shift();return out}
+const cmgr=(pts,key,n)=>{const a=pts.filter(x=>x[key]!=null&&x[key]>0);if(a.length<2)return 0;const b=a.slice(-(n+1));const gap=monthsBetween(b[0].m,b[b.length-1].m).length-1;return gap?Math.pow(b[b.length-1][key]/b[0][key],1/gap)-1:0};
+const pct=v=>v==null||!isFinite(v)?'—':(v>=0?'+':'−')+Math.abs(v*100).toLocaleString('en-AU',{maximumFractionDigits:Math.abs(v)<.1?1:0})+'%';
+function forecastData(){const h=histSeries();const sPts=h.filter(x=>x.st!=null),rPts=h.filter(x=>x.rev!=null);if(!sPts.length)return null;
+ const dS=cmgr(h,'st',FC.win),dR=cmgr(h,'rev',FC.win);const gS=FC.gS!=null?FC.gS/100:dS,gR=FC.gR!=null?FC.gR/100:dR;
+ const last=sPts[sPts.length-1];const rr=rPts.slice(-3),rate=rr.reduce((a,x)=>a+x.rev,0)/(rr.reduce((a,x)=>a+x.st,0)||1);
+ const S0=last.st,R0=S0*rate;const start=new Date(last.m+'-01T00:00:00Z');start.setUTCMonth(start.getUTCMonth()+1);
+ const ms=[];let d=start;for(let i=0;i<FC.months;i++){ms.push(ym(d));d.setUTCMonth(d.getUTCMonth()+1)}
+ const up=S.tracks.filter(t=>t.status==='upcoming'&&t.release);
+ const pnl=pnlSeries();const cashNow=pnl.length?pnl[pnl.length-1].cum:0;const unpaid=S.tracks.filter(t=>t.status!=='unreleased').map(roll).reduce((a,r)=>a+r.estPart,0);
+ let cum=cashNow+unpaid;
+ const rows=ms.map((m,i)=>{const k=i+1,st=S0*Math.pow(1+gS,k),rev=R0*Math.pow(1+gR,k);
+  const rel=up.filter(t=>t.release.slice(0,7)===m);
+  const com=S.costs.filter(c=>c.status==='committed'&&(c.date?c.date.slice(0,7)===m:rel.some(t=>t.id===c.trackId))).reduce((a,c)=>a+toAUD(c.amount,c.currency),0);
+  const cost=com+rel.length*(+FC.mkt||0)+(+FC.oh||0);cum+=rev-cost;return{m,st,rev,cost,com,rel,p:rev-cost,cum,gS,gR}});
+ return{h,rows,gS,gR,dS,dR,rate,S0,R0,last,cashNow,unpaid,w:{3:[cmgr(h,'st',3),cmgr(h,'rev',3)],6:[cmgr(h,'st',6),cmgr(h,'rev',6)],12:[cmgr(h,'st',12),cmgr(h,'rev',12)]}}}
+function fcChart(svg){const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;const F=forecastData();if(!F)return;
+ const hist=F.h.filter(x=>x.st!=null).slice(-12).map(x=>({m:x.m,v:x.st,f:false})),pts=[...hist,...F.rows.map(x=>({m:x.m,v:x.st,f:true}))];
+ const revH=F.h.filter(x=>x.rev!=null).slice(-12).map(x=>({m:x.m,v:x.rev,f:false})),revP=[...revH,...F.rows.map(x=>({m:x.m,v:x.rev,f:true}))];
+ const ms0=[...new Set([...pts,...revP].map(p=>p.m))].sort(),ms=monthsBetween(ms0[0],ms0[ms0.length-1]);const pl=W<520?50:66,pr=W<520?50:66,pt=14,pb=30;
+ const smax=Math.max(...pts.map(p=>p.v))*1.1||1,rmax=Math.max(...revP.map(p=>p.v))*1.1||1;
+ const X=m=>pl+(ms.indexOf(m)+.5)*(W-pl-pr)/ms.length,YS=v=>pt+(1-v/smax)*(H-pt-pb),YR=v=>pt+(1-v/rmax)*(H-pt-pb);
+ const cs=getComputedStyle(document.documentElement),C=k=>cs.getPropertyValue(k).trim();let g='';
+ for(let i=0;i<=4;i++){const yy=pt+(H-pt-pb)*i/4;g+=`<line x1="${pl}" x2="${W-pr}" y1="${yy}" y2="${yy}" stroke="currentColor" opacity=".1"/><text x="${pl-8}" y="${yy+4}" text-anchor="end" font-size="12" fill="${C('--acc')}">${M(smax*(1-i/4))}</text><text x="${W-pr+8}" y="${yy+4}" font-size="12" fill="${C('--good')}">${money(rmax*(1-i/4))}</text>`}
+ const fx=X(F.rows[0].m)-(W-pl-pr)/ms.length/2;g+=`<rect x="${fx}" y="${pt}" width="${W-pr-fx}" height="${H-pt-pb}" fill="currentColor" opacity=".05"/><text x="${fx+6}" y="${pt+14}" font-size="12" fill="currentColor" opacity=".6">Forecast</text>`;
+ const every=Math.ceil(ms.length/(W<520?5:12));ms.forEach((m,i)=>{if(i%every===0||i===ms.length-1)g+=`<text x="${X(m)}" y="${H-8}" text-anchor="middle" font-size="12" fill="currentColor" opacity=".65">${mlbl(m)}</text>`});
+ const line=(arr,Y,c)=>{const a=arr.filter(p=>!p.f),b=[a[a.length-1],...arr.filter(p=>p.f)].filter(Boolean);
+  return`<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${a.map(p=>X(p.m)+','+Y(p.v)).join(' ')}"/><polyline fill="none" stroke="${c}" stroke-width="2.5" stroke-dasharray="6 5" points="${b.map(p=>X(p.m)+','+Y(p.v)).join(' ')}"/>`+arr.map(p=>`<circle cx="${X(p.m)}" cy="${Y(p.v)}" r="3" fill="${c}"><title>${mlbl(p.m,1)}${p.f?' (forecast)':''}: ${Y===YS?N(p.v)+' streams':money(p.v)}</title></circle>`).join('')};
+ g+=relMarks(ms,pl,(W-pl-pr)/ms.length,pt,H-pb,C);
+ g+=line(pts,YS,C('--acc'))+line(revP,YR,C('--good'));svg.style.color=C('--ink');svg.innerHTML=g}
+function vForecast(){const F=forecastData();
+ const head=`<section class="band"><div class="wrap"><div class="head"><h1>Costs &amp; revenue</h1></div>${moneySub(true)}`;
+ if(!F)return head+`<p class="empty">Forecasts need DistroKid or monthly stream data.</p></div></section>`;
+ const E=S.canEdit,lastH=F.h.filter(x=>x.st!=null).slice(-1)[0];
+ const tot=k=>F.rows.reduce((a,x)=>a+x[k],0),endCum=F.rows[F.rows.length-1].cum;
+ const hrows=F.h.slice().reverse().map(x=>`<tr><td>${mlbl(x.m,1)}</td><td class="num">${x.st!=null?N(x.st):'<span class="small">not reported yet</span>'}</td><td class="num ${x.gS<0?'neg':x.gS>0?'pos':''}">${pct(x.gS)}${x.gapS>1?`<br><span class="small">a month, over ${x.gapS} months</span>`:''}</td><td class="small">${esc(x.src)}</td><td class="num">${x.rev!=null?money(x.rev):x.part?`<span class="small">${money(x.part)} so far</span>`:'—'}</td><td class="num ${x.gR<0?'neg':x.gR>0?'pos':''}">${pct(x.gR)}</td></tr>`).join('');
+ const frows=F.rows.map(x=>`<tr><td>${mlbl(x.m,1)}</td><td class="small">${x.rel.map(t=>esc(t.title)).join(', ')}</td><td class="num">${N(x.st)}</td><td class="num">${pct(x.gS)}</td><td class="num">${money(x.rev)}</td><td class="num">${pct(x.gR)}</td><td class="num">${money(x.cost)}</td><td class="num ${x.p<0?'neg':'pos'}">${money(x.p)}</td><td class="num ${x.cum<0?'neg':'pos'}">${money(x.cum)}</td></tr>`).join('');
+ const wbtn=n=>`<button class="sm ${FC.win===n&&FC.gS==null&&FC.gR==null?'pri':''}" data-fcwin="${n}">Last ${n} months · streams ${pct(F.w[n][0])}, revenue ${pct(F.w[n][1])}</button>`;
+ return head+`
+ <p class="sub">A forward look for the whole catalogue: Spotify streams and revenue grow each month at the rates below (taken from history unless you change them), and costs come from upcoming releases.</p>
+ <div class="kpis"><div class="kpi"><b>${pct(F.gS)}</b><span>Stream growth a month${FC.gS!=null?' (set by you)':` (last ${FC.win} months)`}</span></div>
+ <div class="kpi"><b>${pct(F.gR)}</b><span>Revenue growth a month${FC.gR!=null?' (set by you)':` (last ${FC.win} months)`}</span></div>
+ <div class="kpi"><b>${M(tot('st'))}</b><span>Streams, next ${FC.months} months</span></div>
+ <div class="kpi"><b>${money(tot('rev'))}</b><span>Revenue, next ${FC.months} months</span></div>
+ <div class="kpi"><b class="${endCum<0?'neg':'pos'}">${money(endCum)}</b><span>Position by ${mlbl(F.rows[F.rows.length-1].m,1)}</span></div></div></div></section>
+ <section class="band"><div class="wrap"><h2>Assumptions</h2>
+ <div class="acts" style="flex-wrap:wrap;gap:8px;margin-bottom:14px"><span class="small" style="align-self:center">Base growth on history:</span>${wbtn(3)}${wbtn(6)}${wbtn(12)}</div>
+ <form id="fcF" class="acts" style="flex-wrap:wrap;align-items:end;gap:12px">
+ <label>Stream growth a month (%)<input type="number" step="0.1" name="gS" value="${(F.gS*100).toFixed(1)}" style="width:120px"></label>
+ <label>Revenue growth a month (%)<input type="number" step="0.1" name="gR" value="${(F.gR*100).toFixed(1)}" style="width:120px"></label>
+ <label>Marketing per release (A$)<input type="number" step="50" name="mkt" value="${esc(FC.mkt)}" style="width:130px"></label>
+ <label>Other costs a month (A$)<input type="number" step="10" name="oh" value="${esc(FC.oh)}" style="width:120px"></label>
+ <label>Months ahead<select name="months">${[6,12,18,24].map(n=>`<option ${FC.months===n?'selected':''}>${n}</option>`).join('')}</select></label>
+ <button class="pri" type="submit">Update forecast</button></form>
+ <p class="small">Starting point: ${mlbl(F.last.m,1)}, ${N(F.S0)} Spotify streams (${esc(F.last.src)}) and an estimated ${money(F.R0)} revenue at ${money(F.rate*1000,1)} per 1,000 streams (the last 3 fully reported months, all stores). Costs each month = committed costs for that month's releases + marketing per release (A$3,200 release + A$1,600 follow-up in the Marketing plan) + other costs (Intellijend US$600 a year ≈ A$72). Position starts from today's actual cash position (${money(F.cashNow)}) plus ${money(F.unpaid)} earned but not yet paid by DistroKid. Your settings are kept in this browser.</p></div></section>
+ <section class="band"><div class="wrap"><h2>Streams and revenue: history and forecast</h2>
+ <div class="fig" style="min-height:380px"><svg id="fchart" role="img" aria-label="Monthly Spotify streams and revenue, history and forecast"></svg></div>
+ <div class="legend"><span><i style="background:var(--acc)"></i>Spotify streams a month (left axis)</span><span><i style="background:var(--good)"></i>Revenue a month (right axis)</span><span>Dashed = forecast</span><span><i style="background:var(--mut);width:2px;height:12px"></i>Released</span><span><i style="background:var(--teal);width:2px;height:12px"></i>Planned release</span></div></div></section>
+ <section class="band"><div class="wrap"><h2>Forecast by month</h2><div class="scroll"><table><thead><tr><th>Month</th><th>Releases</th><th class="num">Streams</th><th class="num">Stream growth</th><th class="num">Revenue</th><th class="num">Revenue growth</th><th class="num">Costs</th><th class="num">Profit</th><th class="num">Position</th></tr></thead><tbody>${frows}
+ <tr class="tot"><td>Total</td><td></td><td class="num">${N(tot('st'))}</td><td></td><td class="num">${money(tot('rev'))}</td><td></td><td class="num">${money(tot('cost'))}</td><td class="num">${money(tot('p'))}</td><td class="num">${money(endCum)}</td></tr></tbody></table></div></div></section>
+ <section class="band"><div class="wrap"><h2>Historical growth by month</h2><div class="scroll"><table><thead><tr><th>Month</th><th class="num">Spotify streams</th><th class="num">Stream growth</th><th>Source</th><th class="num">Revenue</th><th class="num">Revenue growth</th></tr></thead><tbody>${hrows}</tbody></table></div>
+ <p class="small">Revenue is DistroKid earnings across all stores, counted only for months where DistroKid has reported Spotify (later months are partial). DistroKid's Spotify play counts run 10–25% above Spotify for Artists for the same period, so growth from a DistroKid month to a Spotify for Artists month is understated. Early growth is huge because the catalogue went from a few thousand streams to over a million a month in mid-2026; the 3-month window avoids that.</p></div></section>`}
+
 function vMoney(){
  const f=x=>!mFilter||(mFilter==='_'?!x.trackId:x.trackId===mFilter);
  const cs=S.costs.filter(f).sort((a,b)=>(b.date||'').localeCompare(a.date||'')),rv=S.revenue.filter(f).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
  const E=S.canEdit;
  return`<section class="band"><div class="wrap"><div class="head"><h1>Costs &amp; revenue</h1>
- <label style="min-width:220px">Show<select id="mFilter"><option value="">All tracks</option><option value="_" ${mFilter==='_'?'selected':''}>Catalogue-wide only</option>${[...S.tracks].sort(byRel).map(t=>`<option value="${esc(t.id)}" ${mFilter===t.id?'selected':''}>${esc(t.title)}</option>`).join('')}</select></label></div>
+ <label style="min-width:220px">Show<select id="mFilter"><option value="">All tracks</option><option value="_" ${mFilter==='_'?'selected':''}>Catalogue-wide only</option>${[...S.tracks].sort(byRel).map(t=>`<option value="${esc(t.id)}" ${mFilter===t.id?'selected':''}>${esc(t.title)}</option>`).join('')}</select></label></div>${moneySub(false)}
  <div class="kpis"><div class="kpi"><b>${money(sumAUD(cs.filter(c=>c.status!=='committed')))}</b><span>Costs paid</span></div><div class="kpi"><b>${money(sumAUD(cs.filter(c=>c.status==='committed')))}</b><span>Costs committed</span></div><div class="kpi"><b>${money(sumAUD(earnRev(rv)))}</b><span>Revenue received</span></div></div></div></section>
  ${(()=>{const d=pnlSeries();if(!d.length)return'';const last=d[d.length-1];return`<section class="band"><div class="wrap"><h2>Costs, revenue and profit over time</h2>
- <div class="fig"><svg id="pchart" role="img" aria-label="Monthly revenue and costs with cumulative profit"></svg></div>
- <div class="legend"><span><i style="background:var(--good)"></i>Revenue earned that month</span><span><i style="background:var(--acc)"></i>Costs paid that month</span><span><i style="background:var(--teal);height:3px;vertical-align:3px"></i>Cumulative profit (${money(last.cum)} to ${new Date(last.m+'-01T00:00:00').toLocaleDateString('en-AU',{month:'short',year:'numeric'})})</span></div>
+ <div class="fig" style="min-height:360px"><svg id="pchart" role="img" aria-label="Monthly revenue and costs with cumulative profit"></svg></div>
+ <div class="legend"><span><i style="background:var(--good)"></i>Revenue earned that month</span><span><i style="background:var(--acc)"></i>Costs paid that month</span><span><i style="background:var(--mut);width:2px;height:12px"></i>Released</span><span><i style="background:var(--teal);width:2px;height:12px"></i>Planned release</span><span><i style="background:var(--teal);height:3px;vertical-align:3px"></i>Cumulative profit (${money(last.cum)} to ${new Date(last.m+'-01T00:00:00').toLocaleDateString('en-AU',{month:'short',year:'numeric'})})</span></div>
  ${(()=>{const x=pMonth&&d.find(y=>y.m===pMonth);if(!x)return`<p class="small" style="margin-top:8px">Click a month in the chart (or in the monthly figures) to see what's in it.</p>`;
   const f=y=>!mFilter||(mFilter==='_'?!y.trackId:y.trackId===mFilter);
   const cc=S.costs.filter(f).filter(c=>c.status!=='committed'&&(c.date||'').slice(0,7)===x.m).sort((a,b)=>toAUD(b.amount,b.currency)-toAUD(a.amount,a.currency));
@@ -560,13 +642,14 @@ function draw(){
  FWR=fwRows();
  let html;
  if(h.startsWith('track-'))html=vTrack(h.slice(6));
- else html=({tracks:vTracks,licences:vLicences,marketing:vMarketing,'marketing-scaling':vMarketing,money:vMoney,rates:vRates}[h]||vOverview)();
+ else html=({tracks:vTracks,licences:vLicences,marketing:vMarketing,'marketing-scaling':vMarketing,money:vMoney,'money-forecast':vForecast,rates:vRates}[h]||vOverview)();
  const y=window.scrollY,same=draw.last===h;draw.last=h;
  document.getElementById('main').innerHTML=html;
  if(same)window.scrollTo(0,y);
- for(const a of document.querySelectorAll('#nav a')){const k=a.getAttribute('href').slice(1);a.classList.toggle('on',k===h||(k==='marketing'&&h==='marketing-scaling')||(k==='tracks'&&h.startsWith('track-'))||(k==='overview'&&!['tracks','licences','marketing','marketing-scaling','money','rates'].includes(h)&&!h.startsWith('track-')))}
+ for(const a of document.querySelectorAll('#nav a')){const k=a.getAttribute('href').slice(1);a.classList.toggle('on',k===h||(k==='marketing'&&h==='marketing-scaling')||(k==='money'&&h==='money-forecast')||(k==='tracks'&&h.startsWith('track-'))||(k==='overview'&&!['tracks','licences','marketing','marketing-scaling','money','money-forecast','rates'].includes(h)&&!h.startsWith('track-')))}
  for(const b of document.querySelectorAll('#curSeg button'))b.classList.toggle('on',b.dataset.cur===cur);
  if(ro){ro.disconnect();ro=null}
+ const fcs=document.getElementById('fchart');if(fcs){ro=new ResizeObserver(()=>fcChart(fcs));ro.observe(fcs)}
  const ps=document.getElementById('pchart');if(ps){ro=new ResizeObserver(()=>pnlChart(ps));ro.observe(ps)}
  const svg=document.getElementById('tchart');if(svg){const t=S.tracks.find(t=>t.id===h.slice(6));ro=new ResizeObserver(()=>chart(svg,t));ro.observe(svg)}
 }
@@ -674,6 +757,7 @@ let fileTarget=null;
 document.addEventListener('click',e=>{
  const c=e.target.closest('[data-cur]');if(c){cur=c.dataset.cur;try{localStorage.setItem('bbcur',cur)}catch(x){}render();return}
  const lso=e.target.closest('[data-lsort]');if(lso){const k=lso.dataset.lsort;const d0=['unl','exc','fee','files','master'].includes(k)?-1:1;lSort=lSort.k!==k?{k,d:d0}:lSort.d===d0?{k,d:-d0}:{k:'',d:1};try{localStorage.setItem('bblsort',JSON.stringify(lSort))}catch(x){}render();return}
+ const fw=e.target.closest('[data-fcwin]');if(fw){FC.win=+fw.dataset.fcwin;FC.gS=null;FC.gR=null;saveFC();render();return}
  const pmc=e.target.closest('[data-pmonth]');if(pmc){e.preventDefault();pMonth=pMonth===pmc.dataset.pmonth?'':pmc.dataset.pmonth;render();return}
  const cso=e.target.closest('[data-csort]');if(cso){const k=cso.dataset.csort;const d0=['spent','budget','clicks','start'].includes(k)?-1:1;cSort=cSort.k!==k?{k,d:d0}:cSort.d===d0?{k,d:-d0}:{k:'',d:1};try{localStorage.setItem('bbcsort',JSON.stringify(cSort))}catch(x){}render();return}
  const ps=e.target.closest('[data-psort]');if(ps){const k=ps.dataset.psort;const d0=['title'].includes(k)?1:-1;pSort=pSort.k!==k?{k,d:d0}:pSort.d===d0?{k,d:-d0}:{k:'',d:1};try{localStorage.setItem('bbpsort',JSON.stringify(pSort))}catch(x){}render();return}
@@ -705,6 +789,8 @@ document.addEventListener('submit',async e=>{
  if(e.target.id==='monF'){e.preventDefault();const fd=new FormData(e.target),m=fd.get('month');let n=0;
   for(const [k,v] of fd.entries()){if(!k.startsWith('m__')||v==='')continue;const id=k.slice(3);try{await put('monthly',id+'_'+m,{trackId:id,month:m,streams:+v});n++}catch(err){toast('Failed on '+tname(id)+': '+err.message)}}
   toast('Saved '+n+' track'+(n===1?'':'s')+' for '+m)}
+ if(e.target.id==='fcF'){e.preventDefault();const fd=new FormData(e.target);const F0=forecastData();const gS=+fd.get('gS'),gR=+fd.get('gR');
+  FC.gS=Math.abs(gS-F0.dS*100)<.05?null:gS;FC.gR=Math.abs(gR-F0.dR*100)<.05?null:gR;FC.mkt=+fd.get('mkt')||0;FC.oh=+fd.get('oh')||0;FC.months=+fd.get('months')||12;saveFC();render();return}
  if(e.target.id==='scaleF'){e.preventDefault();const fd=new FormData(e.target);const b=+fd.get('baseEUR'),st=+fd.get('stepEUR');if(!(b>0)||st<0){toast('Enter a base above 0 and a scale amount of 0 or more');return}
   try{await setDoc(dref('config','scaling'),{baseEUR:b,stepEUR:st,updated:today()},{merge:true});toast('Framework updated')}catch(err){toast('Save failed: '+err.message)}}
  if(e.target.id==='ratesF'){e.preventDefault();const fd=new FormData(e.target);const v={ratePerM:+fd.get('ratePerM'),usdAud:+fd.get('usdAud'),eurAud:+fd.get('eurAud'),updated:today()};
