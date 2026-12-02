@@ -49,7 +49,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .row a{font-weight:600;text-decoration:none;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .track{position:relative;height:22px;background:var(--panel);border-radius:4px}
 .track .d,.track .r{position:absolute;top:0;bottom:0}.track .d{background:var(--acc);border-radius:4px 0 0 4px}.track .r{background:var(--acc2)}
-.track.win .d{background:var(--good)}.track.win .r{background:light-dark(#b9e2c9,#1f4a33)}.track.loss .d{background:var(--bad)}.track.loss .r{background:light-dark(#f6c6c2,#5a2522)}
+.track.nowwin .d{background:var(--good)}.track.nowloss .d{background:var(--acc)}.track.win .r{background:light-dark(#b9e2c9,#1f4a33)}.track.loss .r{background:light-dark(#f6c6c2,#5a2522)}
 .track .w{position:absolute;top:50%;height:2px;background:var(--ink);opacity:.55}
 .track .w::before,.track .w::after{content:"";position:absolute;top:-5px;width:2px;height:12px;background:var(--ink)}.track .w::after{right:0}
 .row .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
@@ -131,7 +131,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 <header><div class="bar">
 <div class="brand"><i></i>Byron Bennett · Catalogue</div>
 <nav id="nav">
-<a href="#overview">Overview</a><a href="#tracks">Tracks</a><a href="#licences">Licences</a><a href="#marketing">Marketing</a><a href="#money">Financial</a><a href="#rates">Rates &amp; data</a>
+<a href="#overview">Overview</a><a href="#tracks">Tracks</a><a href="#licences">Licences</a><a href="#marketing">Marketing</a><a href="#popularity">Popularity</a><a href="#money">Financial</a><a href="#rates">Rates &amp; data</a>
 </nav>
 <div class="seg" id="curSeg" aria-label="Currency"><button data-cur="AUD">AUD</button><button data-cur="USD">USD</button><button data-cur="EUR">EUR</button></div>
 <span class="small" id="who"></span><button class="sm" id="outBtn" hidden>Sign out</button>
@@ -188,11 +188,28 @@ const snapsOf=id=>S.snapshots.filter(s=>s.trackId===id&&s.kind!=='popularity').s
 const latest=id=>{const a=snapsOf(id);return a[a.length-1]};
 const popOf=id=>S.snapshots.filter(s=>s.kind==='popularity'&&s.trackId===id&&has(s.popularity)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
 const popLast=id=>{const a=popOf(id);return a[a.length-1]};
+function revSection(){const F=forecastData();if(!F)return'';
+ const now=new Date(),from=ym(new Date(now.getFullYear(),now.getMonth()-12,1)),to=ym(new Date(now.getFullYear(),now.getMonth()-1,1));
+ const past=F.h.filter(x=>x.m>=from&&x.m<=to).map(x=>({m:x.m,v:x.rev!=null?x.rev:(x.estRev!=null?x.estRev:(x.part||0)),e:x.rev==null}));
+ const next=F.rows.slice(0,12).map(x=>({m:x.m,v:x.rev,f:true}));
+ const pT=past.reduce((a,x)=>a+x.v,0),nT=next.reduce((a,x)=>a+x.v,0),estN=past.filter(x=>x.e&&x.v>0).length,chg=pT?nT/pT-1:0;
+ const all=[...past,...next],mx=Math.max(1,...all.map(x=>x.v)),W=960,H=200,pb=24,bw=W/Math.max(1,all.length);
+ const bars=all.map((x,i)=>{const h=Math.max(x.v>0?1:0,x.v/mx*(H-pb-14)),y=H-pb-h,fill=x.f?'light-dark(#b9e2c9,#1f4a33)':x.e?'light-dark(#8cc9a6,#3f8a62)':'var(--good)';
+  return`<rect x="${(i*bw+bw*.12).toFixed(1)}" y="${y.toFixed(1)}" width="${(bw*.76).toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${fill}"${x.f?' stroke="var(--good)" stroke-dasharray="3 3"':''}><title>${mlbl(x.m,1)}${x.f?' (forecast)':x.e?' (estimated)':''}: ${money(x.v)}</title></rect>`+((i%3===0||i===all.length-1)?`<text x="${(i*bw+bw/2).toFixed(1)}" y="${H-6}" text-anchor="middle" font-size="12" fill="currentColor" opacity=".65">${mlbl(x.m)}</text>`:'')}).join('');
+ const split=past.length?`<line x1="${(past.length*bw).toFixed(1)}" x2="${(past.length*bw).toFixed(1)}" y1="0" y2="${H-pb}" stroke="currentColor" opacity=".35" stroke-dasharray="4 4"/><text x="${(past.length*bw+6).toFixed(1)}" y="12" font-size="12" fill="currentColor" opacity=".6">Forecast</text>`:'';
+ return`<section class="band"><div class="wrap"><h2>Revenue: last 12 months and next 12 months</h2>
+ <div class="kpis tight"><div class="kpi"><b>${money(pT)}</b><span>Last 12 months${past.length?' ('+mlbl(past[0].m)+'–'+mlbl(past[past.length-1].m)+')':''}${estN?', '+estN+' month'+(estN>1?'s':'')+' estimated':''}</span></div>
+ <div class="kpi"><b>${money(nT)}</b><span>Next 12 months, forecast${next.length?' ('+mlbl(next[0].m)+'–'+mlbl(next[next.length-1].m)+')':''}</span></div>
+ <div class="kpi"><b class="${chg<0?'neg':'pos'}">${pT?(chg>=0?'+':'')+Math.round(chg*100)+'%':'—'}</b><span>Next 12 vs last 12</span></div></div>
+ <div class="fig" style="margin-top:14px"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="Monthly revenue, last 12 months and next 12 months forecast">${bars}${split}</svg></div>
+ <div class="legend"><span><i style="background:var(--good)"></i>Actual (DistroKid)</span><span><i style="background:light-dark(#8cc9a6,#3f8a62)"></i>Estimated (not fully reported yet)</span><span><i style="background:light-dark(#b9e2c9,#1f4a33)"></i>Forecast</span></div>
+ <p class="small" style="margin-top:6px">Streaming income from DistroKid by sale month, after splits. The forecast uses the growth settings on Financial › Forecasts. <a href="#money-forecast">Open forecasts</a></p></div></section>`}
+function vPopularity(){return popSection()}
 function popSection(){
  const E=S.canEdit,art=popOf('artist'),la=art[art.length-1],pa=art[art.length-2];
  const ts=S.tracks.filter(t=>t.status==='released').sort(byRel);
  const rows=ts.map(t=>{const p=popOf(t.id);return{t,l:p[p.length-1],p:p[p.length-2]}}).filter(x=>x.l).sort((a,b)=>+b.l.popularity-+a.l.popularity);
- if(!la&&!rows.length&&!E)return'';
+ if(!la&&!rows.length&&!E)return`<section class="band"><div class="wrap"><h1>Spotify popularity</h1><p class="empty">No popularity readings yet.</p></div></section>`;
  const ch=(l,p)=>{if(!l||!p)return'—';const d=+l.popularity-+p.popularity;return d>0?`<span class="pos">+${d}</span>`:d<0?`<span class="neg">${d}</span>`:'0'};
  let spark='';if(art.length>1){const v=art.map(a=>+a.popularity),lo=Math.min(...v)-2,hi=Math.max(...v)+2,W=320,H=60;const pt=v.map((y,i)=>`${(i/(v.length-1)*W).toFixed(1)},${(H-(y-lo)/(hi-lo||1)*H).toFixed(1)}`).join(' ');
   spark=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:320px;height:60px;margin-top:10px" role="img" aria-label="Artist popularity over time"><polyline points="${pt}" fill="none" stroke="var(--acc)" stroke-width="2"/></svg>`}
@@ -201,7 +218,7 @@ function popSection(){
   <tr><td><b>Artist (Byron Bennett)</b></td><td><input type="number" min="0" max="100" step="1" name="p__artist" aria-label="Artist popularity"></td></tr>
   ${ts.map(t=>`<tr><td>${esc(t.title)}</td><td><input type="number" min="0" max="100" step="1" name="p__${esc(t.id)}" aria-label="${esc(t.title)} popularity"></td></tr>`).join('')}
   </tbody></table></div><div class="acts"><button class="pri" type="submit">Save popularity</button></div></form></details>`:'';
- return`<section class="band"><div class="wrap"><h2>Spotify popularity</h2><p class="sub">Spotify's 0–100 score, driven mostly by recent streams. Record it weekly, ideally once before and once after each release.</p>
+ return`<section class="band"><div class="wrap"><h1>Spotify popularity</h1><p class="sub">Spotify's 0–100 score, driven mostly by recent streams. Record it weekly, ideally once before and once after each release.</p>
  <div class="kpis tight"><div class="kpi"><b>${la?N(la.popularity):'—'}</b><span>Artist popularity${la?' ('+D(la.date)+')':''}</span></div>
  <div class="kpi"><b>${ch(la,pa)}</b><span>Change since ${pa?D(pa.date):'last reading'}</span></div>
  <div class="kpi"><b>${art.length}</b><span>Readings recorded</span></div></div>${spark}
@@ -271,7 +288,7 @@ function vOverview(){
  const max=Math.max(1,...rs.map(r=>r.f?r.f[2]:r.streams));
  const bars=rs.map(r=>{const f=r.f||[r.streams,r.streams,r.streams];const p=x=>(x/max*100).toFixed(2)+'%';
   return`<div class="row"><a href="#track-${esc(r.t.id)}" title="${esc(r.t.title)}">${esc(r.t.title)}</a>
-  <div class="track ${r.fProfit<0?'loss':'win'}" aria-label="${esc(r.t.title)}: ${M(r.streams)} so far, ${M(f[1])} likely lifetime, ${r.fProfit<0?'projected loss':'projected profit'} ${money(r.fProfit)}" title="Lifetime profit, likely: ${money(r.fProfit)}"><div class="d" style="width:${p(r.streams)}"></div><div class="r" style="left:${p(r.streams)};width:${p(Math.max(0,f[1]-r.streams))}"></div><div class="w" style="left:${p(f[0])};width:${p(Math.max(0,f[2]-f[0]))}"></div></div>
+  <div class="track ${r.profit<0?'nowloss':'nowwin'} ${r.fProfit<0?'loss':'win'}" aria-label="${esc(r.t.title)}: ${M(r.streams)} so far, ${M(f[1])} likely lifetime; profit to date ${money(r.profit)}, lifetime profit likely ${money(r.fProfit)}" title="Profit to date: ${money(r.profit)} · Lifetime profit, likely: ${money(r.fProfit)}"><div class="d" style="width:${p(r.streams)}"></div><div class="r" style="left:${p(r.streams)};width:${p(Math.max(0,f[1]-r.streams))}"></div><div class="w" style="left:${p(f[0])};width:${p(Math.max(0,f[2]-f[0]))}"></div></div>
   <div class="n">${M(f[1])}</div></div>`}).join('');
  const PK={title:r=>r.t.title.toLowerCase(),release:r=>r.t.release||'',streams:r=>r.streams,day:r=>r.day,lifetime:r=>r.f?r.f[1]:0,earned:r=>r.est,rate:r=>r.rate.usd,paid:r=>r.paid,profit:r=>r.profit,fprofit:r=>r.fProfit};
  const prs=rs.slice();if(pSort.k&&PK[pSort.k]){const key=PK[pSort.k];prs.sort((a,b)=>{const x=key(a),y=key(b);return(x<y?-1:x>y?1:0)*pSort.d||a.t.title.localeCompare(b.t.title)})}
@@ -294,9 +311,9 @@ function vOverview(){
  <div class="kpi"><b class="${est+genRev-allPaid<0?'neg':'pos'}">${money(est+genRev-allPaid)}</b><span>Profit to date</span></div>
  <div class="kpi"><b class="${fRev+genRev-allPaid-allCom<0?'neg':'pos'}">${money(fRev+genRev-allPaid-allCom)}</b><span>Lifetime profit, likely</span></div>
  </div></div></section>
- ${popSection()}
+ ${revSection()}
  <section class="band"><div class="wrap"><h2>Streams so far and still to come</h2><div class="rows">${bars}</div>
- <div class="legend"><span><i style="background:var(--good)"></i>Projected to profit: streams to date</span><span><i style="background:var(--bad)"></i>Projected loss: streams to date</span><span><i style="background:light-dark(#b9e2c9,#1f4a33)"></i><i style="background:light-dark(#f6c6c2,#5a2522);margin-left:2px"></i>Still to come (likely)</span><span><i style="background:var(--ink);height:2px;vertical-align:3px"></i>Low–high lifetime range</span></div><p class="small" style="margin-top:6px">Colour uses each track's likely lifetime profit (forecast earnings less costs paid and committed), the same figure as the Lifetime profit column below.</p></div></section>
+ <div class="legend"><span><i style="background:var(--good)"></i>In profit now</span><span><i style="background:var(--acc)"></i>In loss now</span><span><i style="background:light-dark(#b9e2c9,#1f4a33)"></i>Still to come: projected profit</span><span><i style="background:light-dark(#f6c6c2,#5a2522)"></i>Still to come: projected loss</span><span><i style="background:var(--ink);height:2px;vertical-align:3px"></i>Low–high lifetime range</span></div><p class="small" style="margin-top:6px">The streams-to-date part shows whether the track has paid back its costs yet (Profit to date column below). The still-to-come part shows whether it is projected to by the end of its life (Lifetime profit column). Hover a bar for both amounts.</p></div></section>
  <section class="band"><div class="wrap"><h2>Profit and loss by track</h2><div class="scroll"><table>
  <thead><tr>${pth('title','Track')}${pth('release','Released')}${pth('streams','Streams',1)}${pth('day','Per day',1)}${pth('lifetime','Lifetime',1)}${pth('earned','Earned',1)}${pth('rate','Per 1M streams',1)}${pth('paid','Costs paid',1)}${pth('profit','Profit to date',1)}${pth('fprofit','Lifetime profit',1)}</tr></thead>
  <tbody>${rows}
@@ -820,11 +837,11 @@ function draw(){
  FWR=fwRows();
  let html;
  if(h.startsWith('track-'))html=vTrack(h.slice(6));
- else html=({tracks:vTracks,'tracks-roadmap':vRoadmap,licences:vLicences,marketing:vMarketing,'marketing-scaling':vMarketing,money:vMoney,'money-forecast':vForecast,rates:vRates}[h]||vOverview)();
+ else html=({tracks:vTracks,'tracks-roadmap':vRoadmap,licences:vLicences,marketing:vMarketing,'marketing-scaling':vMarketing,money:vMoney,'money-forecast':vForecast,rates:vRates,popularity:vPopularity}[h]||vOverview)();
  const y=window.scrollY,same=draw.last===h;draw.last=h;
  document.getElementById('main').innerHTML=html;
  if(same)window.scrollTo(0,y);
- for(const a of document.querySelectorAll('#nav a')){const k=a.getAttribute('href').slice(1);a.classList.toggle('on',k===h||(k==='marketing'&&h==='marketing-scaling')||(k==='tracks'&&h==='tracks-roadmap')||(k==='money'&&h==='money-forecast')||(k==='tracks'&&h.startsWith('track-'))||(k==='overview'&&!['tracks','tracks-roadmap','licences','marketing','marketing-scaling','money','money-forecast','rates'].includes(h)&&!h.startsWith('track-')))}
+ for(const a of document.querySelectorAll('#nav a')){const k=a.getAttribute('href').slice(1);a.classList.toggle('on',k===h||(k==='marketing'&&h==='marketing-scaling')||(k==='tracks'&&h==='tracks-roadmap')||(k==='money'&&h==='money-forecast')||(k==='tracks'&&h.startsWith('track-'))||(k==='overview'&&!['popularity','tracks','tracks-roadmap','licences','marketing','marketing-scaling','money','money-forecast','rates'].includes(h)&&!h.startsWith('track-')))}
  for(const b of document.querySelectorAll('#curSeg button'))b.classList.toggle('on',b.dataset.cur===cur);
  if(ro){ro.disconnect();ro=null}
  const fps=document.getElementById('fpchart');const fcs=document.getElementById('fchart');if(fps&&fcs){ro=new ResizeObserver(()=>{fcChart(fcs);fpChart(fps)});ro.observe(fcs);ro.observe(fps)}else if(fcs){ro=new ResizeObserver(()=>fcChart(fcs));ro.observe(fcs)}
