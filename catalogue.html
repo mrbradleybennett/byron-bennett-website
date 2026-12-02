@@ -97,7 +97,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 <header><div class="bar">
 <div class="brand"><i></i>Byron Bennett · Catalogue</div>
 <nav id="nav">
-<a href="#overview">Overview</a><a href="#tracks">Tracks</a><a href="#licences">Licences</a><a href="#money">Costs &amp; revenue</a><a href="#rates">Rates &amp; data</a>
+<a href="#overview">Overview</a><a href="#tracks">Tracks</a><a href="#licences">Licences</a><a href="#marketing">Marketing</a><a href="#money">Costs &amp; revenue</a><a href="#rates">Rates &amp; data</a>
 </nav>
 <div class="seg" id="curSeg" aria-label="Currency"><button data-cur="AUD">AUD</button><button data-cur="USD">USD</button><button data-cur="EUR">EUR</button></div>
 <span class="small" id="who"></span><button class="sm" id="outBtn" hidden>Sign out</button>
@@ -130,8 +130,8 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const safeUrl=u=>/^https:\/\//i.test(String(u||''))?String(u):'';
 const fileLink=f=>f.chunks?`<a href="#" data-act="file-open" data-id="${esc(f.id)}">${esc(f.name)}</a>`:safeUrl(f.url)?`<a href="${esc(safeUrl(f.url))}" target="_blank" rel="noopener">${esc(f.name)}</a>`:esc(f.name);
 const upBox=(attr,id)=>`<label class="btn sm" style="min-height:34px;padding:0 10px;font-size:14px">Upload file<input type="file" multiple hidden ${attr}="${esc(id)}"></label>`;
-const COLS=['tracks','licences','costs','revenue','snapshots','files','monthly'];
-const S={tracks:[],licences:[],costs:[],revenue:[],snapshots:[],files:[],monthly:[],rates:{ratePerM:4000,usdAud:1.432,eurAud:1.61},loaded:new Set(),db:null,assets:null,canEdit:false,ready:false};
+const COLS=['tracks','licences','costs','revenue','snapshots','files','monthly','campaigns'];
+const S={tracks:[],licences:[],costs:[],revenue:[],snapshots:[],files:[],monthly:[],campaigns:[],scaling:null,rates:{ratePerM:4000,usdAud:1.432,eurAud:1.61},loaded:new Set(),db:null,assets:null,canEdit:false,ready:false};
 let cur='AUD';try{cur=localStorage.getItem('bbcur')||'AUD'}catch(e){}
 const COSTCAT=['Beat licence','Production','Mixing & mastering','Artwork','Video','Ads & marketing','Distribution','Legal','Travel','Other'];
 const REVSRC=['DistroKid (streaming)','DistroKid withdrawal','APRA AMCOS','Sync','Live','Merch','Other'];
@@ -309,6 +309,7 @@ function vTrack(id){
  ${sn.length?`<div class="scroll" style="margin-top:16px"><table><thead><tr><th>Date</th><th class="num">Streams</th><th class="num">Recent streams</th><th class="num">Per day</th><th class="num">Listeners</th><th class="num">Saves</th><th class="num">Likely lifetime</th>${E?'<th></th>':''}</tr></thead><tbody>
  ${sn.map(s=>`<tr><td>${D(s.date)}</td><td class="num">${N(s.streams)}</td><td class="num">${has(s.last7)?N(s.last7)+' <span class="small">7d</span>':has(s.last28)?N(s.last28)+' <span class="small">'+(+s.windowDays||28)+'d</span>':'—'}</td><td class="num">${N(perDay(s))}</td><td class="num">${s.listeners?N(s.listeners):'—'}</td><td class="num">${s.saves?N(s.saves):'—'}</td><td class="num">${M(fc(t,s)[1])}</td>${E?`<td><button class="sm" data-act="snap-edit" data-id="${esc(s.id)}">Edit</button></td>`:''}</tr>`).join('')}</tbody></table></div>`:''}</div></section>
  ${monthTable(t,r)}
+ ${(()=>{const l=S.campaigns.filter(c=>c.trackId===t.id).sort((a,b)=>(b.start||'').localeCompare(a.start||''));if(!l.length)return'';const sp=l.reduce((a,c)=>a+cAUD(c),0),cl=l.reduce((a,c)=>a+(+c.clicks||0),0);return`<section class="band"><div class="wrap"><h2>Marketing campaigns</h2><p class="small" style="margin-top:-6px">${money(sp)} spent, ${N(cl)} link clicks, ${cl?cents(sp/cl):'—'} CPC. <a href="#marketing">All campaigns</a></p><div class="scroll"><table>${campHead(false,false)}<tbody>${campRows(l,false)}</tbody></table></div></div></section>`})()}
  <section class="band"><div class="wrap"><div class="head"><h2>Licences &amp; agreements</h2>${E?`<button data-act="lic-new" data-track="${esc(id)}">Add licence</button>`:''}</div>
  ${ls.length?`<div class="cards">${lic}</div>`:'<p class="empty">No licence on file for this track.</p>'}
  ${tf.length||E?`<h3 style="margin-top:20px">Other files</h3><ul class="files">${tf.map(f=>`<li>${fileLink(f)}<span class="small">${D(f.uploaded)}</span>${E?`<button class="sm danger" data-act="file-del" data-id="${esc(f.id)}">Remove</button>`:''}</li>`).join('')||'<li class="small">None</li>'}</ul>${E?`<div class="acts">${S.assets?upBox('data-up-track',id):''}<button class="sm" data-act="link-add" data-track="${esc(id)}">Add link</button></div>`:''}`:''}
@@ -332,6 +333,60 @@ function ledger(items,kind,showTrack){
  <tr class="tot"><td>Total</td>${showTrack?'<td></td>':''}<td></td><td></td>${kind==='cost'?'<td></td>':''}<td></td><td class="num">${money(sumAUD(items))}</td>${E?'<td></td>':''}</tr></tbody></table></div>`}
 
 let lSort={k:'',d:1};try{lSort={...lSort,...JSON.parse(localStorage.getItem('bblsort')||'{}')}}catch(e){}
+
+/* ---------- digital marketing (Intellijend / Meta) ---------- */
+let cSort={k:'',d:1};try{cSort={...cSort,...JSON.parse(localStorage.getItem('bbcsort')||'{}')}}catch(e){}
+const cAUD=c=>toAUD(+c.spent||0,c.currency||'AUD'),cBud=c=>toAUD(+c.budget||0,c.currency||'AUD');
+const cpcOf=c=>+c.clicks?cAUD(c)/+c.clicks:0;
+const cType=c=>c.type||(/trial/i.test(c.name)?'Trial':/a\/?b\s*test/i.test(c.name)?'A/B test':/follow/i.test(c.name)?'Follow-up':'Release');
+/* the framework week whose AUD CPC target this CPC meets (lower CPC = further up the ladder) */
+function tierFor(cpc){const rows=(S.scaling&&S.scaling.rows)||[];if(!cpc||!rows.length)return null;let hit=null;for(const r of rows)if(cpc<=+r.cpcAUD+1e-9)hit=r;return hit}
+const tierLbl=r=>!r?'Above base target':r.week?'Week '+r.week+' target':'Base target';
+const cents=aud=>money(aud,1);
+function campRows(list,showTrack){
+ return list.map(c=>{const cpc=cpcOf(c),tr=tierFor(cpc),pct=cBud(c)?Math.round(cAUD(c)/cBud(c)*100):0;
+  const st=String(c.status||'').toLowerCase(),stc=st==='active'?'ok':st==='paused'?'warn':'';
+  return`<tr><td>${esc(c.name.replace(/^\[intellijend\]\s*byron-bennett\s*-\s*/i,''))}${c.notes?`<br><span class="small">${esc(c.notes)}</span>`:''}</td>${showTrack?`<td>${c.trackId?`<a href="#track-${esc(c.trackId)}">${esc(tname(c.trackId))}</a>`:'—'}</td>`:''}
+  <td>${esc(cType(c))}</td><td><span class="tag ${stc}">${esc(c.status||'')}</span></td><td style="white-space:nowrap">${D(c.start)} – ${D(c.end)}</td>
+  <td class="num">${money(cAUD(c))}</td><td class="num">${money(cBud(c))}<br><span class="small">${pct}% spent</span></td><td class="num">${N(+c.clicks||0)}</td>
+  <td class="num"><b>${cpc?cents(cpc):'—'}</b></td><td class="small">${cpc?esc(tierLbl(tr)):''}</td></tr>`}).join('')}
+const campHead=(showTrack,sortable)=>{const h=(k,l,num)=>sortable?`<th${num?' class="num"':''} aria-sort="${cSort.k===k?(cSort.d>0?'ascending':'descending'):'none'}"><button class="sortbtn" data-csort="${k}">${l}${cSort.k===k?(cSort.d>0?' ▲':' ▼'):''}</button></th>`:`<th${num?' class="num"':''}>${l}</th>`;
+ return`<thead><tr>${h('name','Campaign')}${showTrack?h('track','Track'):''}${h('type','Type')}${h('status','Status')}${h('start','Dates')}${h('spent','Spent',1)}${h('budget','Budget',1)}${h('clicks','Link clicks',1)}${h('cpc','CPC',1)}${h('tier','Framework')}</tr></thead>`};
+function vMarketing(){
+ const cs=[...S.campaigns];const sc=S.scaling;
+ const K={name:c=>c.name.toLowerCase(),track:c=>tname(c.trackId).toLowerCase(),type:c=>cType(c),status:c=>String(c.status||''),start:c=>c.start||'',spent:cAUD,budget:cBud,clicks:c=>+c.clicks||0,cpc:cpcOf,tier:cpcOf};
+ if(cSort.k&&K[cSort.k]){const key=K[cSort.k];cs.sort((a,b)=>{const x=key(a),y=key(b);return(x<y?-1:x>y?1:0)*cSort.d||(b.start||'').localeCompare(a.start||'')})}else cs.sort((a,b)=>(b.start||'').localeCompare(a.start||''));
+ const spent=cs.reduce((a,c)=>a+cAUD(c),0),clicks=cs.reduce((a,c)=>a+(+c.clicks||0),0),act=cs.filter(c=>/active/i.test(c.status||''));
+ const withC=cs.filter(c=>+c.clicks>20),best=withC.slice().sort((a,b)=>cpcOf(a)-cpcOf(b))[0];
+ const byT={};for(const c of S.campaigns){const k=c.trackId||'';(byT[k]=byT[k]||[]).push(c)}
+ const tRows=Object.entries(byT).map(([id,l])=>{const sp=l.reduce((a,c)=>a+cAUD(c),0),cl=l.reduce((a,c)=>a+(+c.clicks||0),0);
+   const t=S.tracks.find(x=>x.id===id),ledg=sumAUD(S.costs.filter(c=>c.trackId===id&&/meta/i.test(c.description||'')));const r=t?roll(t):null;
+   return{id,t,sp,cl,cpc:cl?sp/cl:0,ledg,streams:r?r.streams:0,n:l.length}}).sort((a,b)=>b.sp-a.sp);
+ const tTable=tRows.map(x=>`<tr><td>${x.t?`<a href="#track-${esc(x.id)}">${esc(x.t.title)}</a>`:'—'}</td><td class="num">${x.n}</td><td class="num">${money(x.sp)}</td><td class="num">${N(x.cl)}</td><td class="num"><b>${x.cpc?cents(x.cpc):'—'}</b></td><td class="num">${x.streams&&x.sp?cents(x.sp/x.streams*1000):'—'}</td><td class="num">${x.ledg?money(x.ledg):'—'}</td><td class="num ${Math.abs(x.sp-x.ledg)>50?'neg':''}">${x.ledg?money(x.sp-x.ledg):'—'}</td></tr>`).join('');
+ const fw=sc&&sc.rows?`<section class="band"><div class="wrap"><h2>Scaling framework</h2>
+  <p class="sub" style="max-width:75ch">${esc(sc.summary||'')}</p>
+  <div class="scroll"><table><thead><tr><th>Week</th><th class="num">Budget AUD</th><th class="num">Scale AUD</th><th class="num">Budget EUR</th><th class="num">Scale EUR</th><th class="num">Budget USD</th><th class="num">Scale USD</th><th class="num">CPC target USD</th><th class="num">CPC target AUD</th><th class="num">CPC target EUR</th><th>Campaigns at this level</th></tr></thead><tbody>
+  ${sc.rows.map(r=>{const here=S.campaigns.filter(c=>tierFor(cpcOf(c))===r&&+c.clicks>20);return`<tr><td>${r.week?r.week:'Base'}</td><td class="num">A$${N(r.budgetAUD)}</td><td class="num">A$${N(r.scaleAUD)}</td><td class="num">€${N(r.budgetEUR)}</td><td class="num">€${N(r.scaleEUR)}</td><td class="num">US$${N(r.budgetUSD)}</td><td class="num">US$${N(r.scaleUSD)}</td><td class="num">US$${(+r.cpcUSD).toFixed(2)}</td><td class="num">A$${(+r.cpcAUD).toFixed(2)}</td><td class="num">€${(+r.cpcEUR).toFixed(2)}</td><td class="small">${here.map(c=>esc(c.name.replace(/^\[intellijend\]\s*byron-bennett\s*-\s*/i,''))).join(', ')}</td></tr>`}).join('')}
+  </tbody></table></div>
+  ${sc.dayCurve?`<h3 style="margin-top:22px">Launch spend curve, first 7 days</h3><div class="scroll"><table><thead><tr><th></th>${sc.dayCurve.map((_,i)=>`<th class="num">Day ${i+1}</th>`).join('')}</tr></thead><tbody>
+  <tr><td>Share of budget</td>${sc.dayCurve.map(v=>`<td class="num">${v}%</td>`).join('')}</tr>
+  <tr><td>Cumulative</td>${sc.dayCurve.map((v,i)=>`<td class="num">${Math.round(sc.dayCurve.slice(0,i+1).reduce((a,b)=>a+b,0))}%</td>`).join('')}</tr>
+  ${sc.curveBudget?`<tr><td>On A$${N(sc.curveBudget)}</td>${sc.dayCurve.map(v=>`<td class="num">A$${N(sc.curveBudget*v/100)}</td>`).join('')}</tr>`:''}</tbody></table></div>`:''}
+  ${sc.source?`<p class="small">${esc(sc.source)}</p>`:''}</div></section>`:'';
+ return`<section class="band"><div class="wrap"><h1>Digital marketing</h1>
+ <p class="sub">Intellijend (Meta) campaigns. CPC = spend ÷ link clicks, in your chosen currency. "Framework" shows the furthest week of the scaling framework whose CPC target the campaign meets.</p>
+ <div class="kpis"><div class="kpi"><b>${money(spent)}</b><span>Spent across ${cs.length} campaigns</span></div>
+ <div class="kpi"><b>${N(clicks)}</b><span>Link clicks</span></div>
+ <div class="kpi"><b>${clicks?cents(spent/clicks):'—'}</b><span>Blended CPC</span></div>
+ <div class="kpi"><b>${best?cents(cpcOf(best)):'—'}</b><span>Best CPC${best?' · '+esc(best.name.replace(/^\[intellijend\]\s*byron-bennett\s*-\s*/i,'')):''}</span></div>
+ <div class="kpi"><b>${act.length}</b><span>Active now${act.length?' · '+money(act.reduce((a,c)=>a+cBud(c)-cAUD(c),0))+' budget left':''}</span></div></div></div></section>
+ <section class="band"><div class="wrap"><h2>Campaigns</h2>${cs.length?`<div class="scroll"><table>${campHead(true,true)}<tbody>${campRows(cs,true)}
+ <tr class="tot"><td>Total</td><td></td><td></td><td></td><td></td><td class="num">${money(spent)}</td><td class="num">${money(cs.reduce((a,c)=>a+cBud(c),0))}</td><td class="num">${N(clicks)}</td><td class="num">${clicks?cents(spent/clicks):''}</td><td></td></tr></tbody></table></div>`:'<p class="empty">No campaigns yet.</p>'}
+ ${S.campaigns.some(c=>c.asOf)?`<p class="small">Figures as of ${D(S.campaigns.map(c=>c.asOf||'').sort().pop())}, from Intellijend screenshots.</p>`:''}</div></section>
+ <section class="band"><div class="wrap"><h2>By track</h2><div class="scroll"><table><thead><tr><th>Track</th><th class="num">Campaigns</th><th class="num">Spent</th><th class="num">Link clicks</th><th class="num">CPC</th><th class="num">Ad spend per 1K Spotify streams to date</th><th class="num">Meta ads in costs ledger</th><th class="num">Difference</th></tr></thead><tbody>${tTable}</tbody></table></div>
+ <p class="small">"Meta ads in costs ledger" is what the P&amp;L currently counts (from the Google Sheet). A difference means the ledger and Intellijend disagree; campaign figures don't change the P&amp;L on their own.</p></div></section>
+ ${fw}`}
+
 function vLicences(){
  const E=S.canEdit,ts=[...S.tracks].sort(byRel);
  const items=ts.map(t=>{const ls=licOf(t.id);const r=roll(t);const lim=ls.filter(l=>l.status!=='superseded');
@@ -429,11 +484,11 @@ function draw(){
  if(!S.ready){return}
  let html;
  if(h.startsWith('track-'))html=vTrack(h.slice(6));
- else html=({tracks:vTracks,licences:vLicences,money:vMoney,rates:vRates}[h]||vOverview)();
+ else html=({tracks:vTracks,licences:vLicences,marketing:vMarketing,money:vMoney,rates:vRates}[h]||vOverview)();
  const y=window.scrollY,same=draw.last===h;draw.last=h;
  document.getElementById('main').innerHTML=html;
  if(same)window.scrollTo(0,y);
- for(const a of document.querySelectorAll('#nav a')){const k=a.getAttribute('href').slice(1);a.classList.toggle('on',k===h||(k==='tracks'&&h.startsWith('track-'))||(k==='overview'&&!['tracks','licences','money','rates'].includes(h)&&!h.startsWith('track-')))}
+ for(const a of document.querySelectorAll('#nav a')){const k=a.getAttribute('href').slice(1);a.classList.toggle('on',k===h||(k==='tracks'&&h.startsWith('track-'))||(k==='overview'&&!['tracks','licences','marketing','money','rates'].includes(h)&&!h.startsWith('track-')))}
  for(const b of document.querySelectorAll('#curSeg button'))b.classList.toggle('on',b.dataset.cur===cur);
  if(ro){ro.disconnect();ro=null}
  const svg=document.getElementById('tchart');if(svg){const t=S.tracks.find(t=>t.id===h.slice(6));ro=new ResizeObserver(()=>chart(svg,t));ro.observe(svg)}
@@ -541,6 +596,7 @@ let fileTarget=null;
 document.addEventListener('click',e=>{
  const c=e.target.closest('[data-cur]');if(c){cur=c.dataset.cur;try{localStorage.setItem('bbcur',cur)}catch(x){}render();return}
  const lso=e.target.closest('[data-lsort]');if(lso){const k=lso.dataset.lsort;const d0=['unl','exc','fee','files','master'].includes(k)?-1:1;lSort=lSort.k!==k?{k,d:d0}:lSort.d===d0?{k,d:-d0}:{k:'',d:1};try{localStorage.setItem('bblsort',JSON.stringify(lSort))}catch(x){}render();return}
+ const cso=e.target.closest('[data-csort]');if(cso){const k=cso.dataset.csort;const d0=['spent','budget','clicks','start'].includes(k)?-1:1;cSort=cSort.k!==k?{k,d:d0}:cSort.d===d0?{k,d:-d0}:{k:'',d:1};try{localStorage.setItem('bbcsort',JSON.stringify(cSort))}catch(x){}render();return}
  const ps=e.target.closest('[data-psort]');if(ps){const k=ps.dataset.psort;const d0=['title'].includes(k)?1:-1;pSort=pSort.k!==k?{k,d:d0}:pSort.d===d0?{k,d:-d0}:{k:'',d:1};try{localStorage.setItem('bbpsort',JSON.stringify(pSort))}catch(x){}render();return}
  const so=e.target.closest('[data-tsort]');if(so){const k=so.dataset.tsort;const d0=['streams','lifetime','licences','release'].includes(k)?-1:1;tSort=tSort.k!==k?{k,d:d0}:tSort.d===d0?{k,d:-d0}:{k:'',d:1};try{localStorage.setItem('bbtsort',JSON.stringify(tSort))}catch(x){}render();return}
  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;if(!ACT[a])return;if(b.tagName==='A')e.preventDefault();
@@ -586,11 +642,12 @@ function stage(txt,label){try{const j=JSON.parse(txt);const parts=COLS.filter(c=
 ACT['import-paste']=()=>{const t=document.getElementById('importTxt');if(t&&t.value.trim())stage(t.value,'pasted data');else toast('Paste the data first')};
 document.getElementById('importIn').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
  try{const j=JSON.parse(await f.text());const parts=COLS.filter(c=>Array.isArray(j[c])&&j[c].length).map(c=>j[c].length+' '+c);
-  if(!parts.length&&!j.rates)throw new Error('no records found');pendingImport={data:j,summary:'Ready to import from '+f.name+': '+(parts.join(', ')||'')+(j.rates?(parts.length?', ':'')+'rates':'')+'.'};render()}
+  if(!parts.length&&!j.rates&&!j.scaling)throw new Error('no records found');pendingImport={data:j,summary:'Ready to import from '+f.name+': '+(parts.join(', ')||'')+(j.rates?(parts.length?', ':'')+'rates':'')+(j.scaling?', scaling framework':'')+'.'};render()}
  catch(err){toast('Could not read that file: '+err.message)}});
 async function importGo(){if(!pendingImport)return;const j=pendingImport.data;const ops=[];
  for(const c of COLS)for(const r of (Array.isArray(j[c])?j[c]:[]))if(r&&r.id&&/^[\w.~:@+-]+$/.test(r.id)){const d={...r};delete d.id;ops.push([dref(c,r.id),d])}
  if(j.rates&&typeof j.rates==='object')ops.push([dref('config','rates'),j.rates]);
+ if(j.scaling&&typeof j.scaling==='object')ops.push([dref('config','scaling'),j.scaling]);
  if(j.access&&Array.isArray(j.access.editors))ops.push([dref('config','access'),{editors:j.access.editors.map(x=>String(x).toLowerCase())}]);
  try{for(let k=0;k<ops.length;k+=400){const b=writeBatch(fs);for(const [rf,d] of ops.slice(k,k+400))b.set(rf,d,{merge:true});await b.commit()}
   toast('Imported '+ops.length+' records');pendingImport=null;location.hash='overview'}catch(err){toast('Import failed: '+err.message)}}
@@ -604,6 +661,7 @@ onAuthStateChanged(auth,user=>{unsubs.forEach(u=>u());unsubs=[];S.loaded.clear()
  const timer=setTimeout(()=>{if(S.loaded.size<COLS.length)note('The database is taking a while to answer, so these figures may be out of date.')},10000);
  let denied=false;const fail=e=>{clearTimeout(timer);if(e.code==='permission-denied'){if(!denied){denied=true;unsubs.forEach(u=>u());unsubs=[];gate('Signed in as '+user.email+", but this account doesn't have access to the catalogue. Sign out and use the admin account, or add this email to the Firestore rules.")}}else note('Could not load the catalogue: '+e.message)};
  for(const c of COLS)unsubs.push(onSnapshot(cref(c),q=>{S[c]=q.docs.map(d=>({id:d.id,...d.data()}));if(!q.metadata.fromCache){S.loaded.add(c);if(S.loaded.size===COLS.length){clearTimeout(timer);note('')}}render()},fail));
+ unsubs.push(onSnapshot(dref('config','scaling'),d=>{S.scaling=d.exists()?d.data():null;render()},()=>{}));
  unsubs.push(onSnapshot(dref('config','rates'),d=>{if(d.exists())S.rates={...S.rates,...d.data()};render()},fail));
  unsubs.push(onSnapshot(dref('config','access'),d=>{const ed=d.exists()?(d.data().editors||[]):null;S.canEdit=!ed||ed.includes(String(user.email||'').toLowerCase());
   if(!S.canEdit){S.assets=false;who.textContent=user.email+' · view only'}render()},()=>{}));
