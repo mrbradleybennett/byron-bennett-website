@@ -60,6 +60,7 @@ td{border-bottom:1px solid var(--line);padding:9px 10px;vertical-align:top}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 tr.tot td{font-weight:700;border-top:2px solid var(--ink);border-bottom:0}
 td a{font-weight:600;text-decoration:none}
+.mark{text-align:center}.yes{color:var(--good);font-weight:700;font-size:18px}.no{color:var(--bad);font-weight:700;font-size:18px}
 .sortbtn{all:unset;cursor:pointer;font:inherit;color:inherit;white-space:nowrap}.sortbtn:hover{color:var(--ink)}.sortbtn:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--panel);color:var(--mut);white-space:nowrap;margin:2px 4px 2px 0}
 .tag.warn{background:light-dark(#fdecdf,#3a2216);color:var(--acc)}.tag.ok{background:light-dark(#e3f3ea,#14281d);color:var(--good)}
@@ -324,7 +325,12 @@ function vLicences(){
  const E=S.canEdit,ts=[...S.tracks].sort(byRel);
  const rows=ts.map(t=>{const ls=licOf(t.id);const r=roll(t);const lim=ls.filter(l=>l.status!=='superseded');
   const cell=f=>lim.map(l=>f(l)).filter(Boolean).map(x=>`<div>${x}</div>`).join('')||'<span class="small">—</span>';
+  const live=lim.filter(l=>l.status!=='pending'&&l.kind!=='Remix agreement'),beatLic=lim.filter(l=>l.kind!=='Remix agreement');
+  const unl=live.some(l=>!+l.cap),exc=live.some(l=>l.exclusive==='yes'),excPend=lim.some(l=>l.status==='pending'&&l.exclusive==='yes');
+  const tick='<span class="yes" title="Yes" aria-label="Yes">✓</span>',cross='<span class="no" title="No" aria-label="No">✗</span>';
   return`<tr><td><a href="#track-${esc(t.id)}">${esc(t.title)}</a><br><span class="small">${esc(t.status||'')} · ${D(t.release)}</span></td>
+  <td class="mark">${beatLic.length?(unl?tick:''):''}</td>
+  <td class="mark">${beatLic.length?(exc?tick:cross+(excPend?'<br><span class="small">pending</span>':'')):''}</td>
   <td>${ls.length?cell(l=>esc([l.beat?'“'+l.beat+'”':'',l.producer].filter(Boolean).join(' · '))):'<span class="tag warn">No licence on file</span>'}</td>
   <td>${cell(l=>`${esc(l.type||'')}${l.date?' <span class="small">('+D(l.date)+')</span>':''} <span class="tag ${l.status==='pending'?'warn':l.exclusive==='yes'?'ok':''}">${esc(l.status==='pending'?'pending':l.exclusive==='yes'?'exclusive':'non-exclusive')}</span>`)}</td>
   <td>${cell(l=>{const c=+l.cap,over=c&&r.f&&r.f[2]>c;return esc(l.limits||(c?N(c)+' monetised streams':'Unlimited'))+(over?` <span class="tag warn">forecast up to ${M(r.f[2])}</span>`:'')})}</td>
@@ -333,7 +339,7 @@ function vLicences(){
   <td class="num">${cell(l=>l.fee!==''&&l.fee!==undefined?raw(l.fee,l.currency):'')}</td>
   <td class="num">${S.files.filter(f=>f.trackId===t.id||lim.some(l=>l.id===f.licenceId)).length||''}</td></tr>`}).join('');
  return`<section class="band"><div class="wrap"><div class="head"><div><h1>Licences &amp; splits</h1><p class="sub">Every beat licence, producer and remix agreement, with each track's master and publishing splits and the usage limits that apply.</p></div>${E?'<button class="pri" data-act="lic-new">Add licence</button>':''}</div>
- <div class="scroll"><table class="stack"><thead><tr><th>Track</th><th>Beat &amp; producer</th><th>Licence</th><th>Limits</th><th>Master split</th><th>Publishing</th><th>Cancel window</th><th class="num">Fee</th><th class="num">Files</th></tr></thead><tbody>${rows}</tbody></table></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Track</th><th class="mark">Unlimited</th><th class="mark">Exclusive</th><th>Beat &amp; producer</th><th>Licence</th><th>Limits</th><th>Master split</th><th>Publishing</th><th>Cancel window</th><th class="num">Fee</th><th class="num">Files</th></tr></thead><tbody>${rows}</tbody></table></div>
  <p class="small">Superseded licences are hidden here; they stay on each track's page.</p></div></section>`}
 let mFilter='',dkPending=null;
 function parseDK(txt,label){
