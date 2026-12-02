@@ -97,7 +97,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 <header><div class="bar">
 <div class="brand"><i></i>Byron Bennett · Catalogue</div>
 <nav id="nav">
-<a href="#overview">Overview</a><a href="#tracks">Tracks</a><a href="#licences">Licences</a><a href="#money">Costs &amp; revenue</a><a href="#update">Stream updates</a><a href="#rates">Rates &amp; data</a>
+<a href="#overview">Overview</a><a href="#tracks">Tracks</a><a href="#licences">Licences</a><a href="#money">Costs &amp; revenue</a><a href="#rates">Rates &amp; data</a>
 </nav>
 <div class="seg" id="curSeg" aria-label="Currency"><button data-cur="AUD">AUD</button><button data-cur="USD">USD</button><button data-cur="EUR">EUR</button></div>
 <span class="small" id="who"></span><button class="sm" id="outBtn" hidden>Sign out</button>
@@ -283,7 +283,7 @@ function vTrack(id){
  const tf=S.files.filter(f=>f.trackId===id&&!f.licenceId);
  return`<section class="band"><div class="wrap"><p style="margin:0 0 10px"><a href="#tracks">← All tracks</a></p>
  <div class="head"><div><h1>${esc(t.title)}</h1><p class="sub">${esc(t.status||'')} · ${D(t.release)}${t.producer?' · '+esc(t.producer):''} · Byron owns ${ms(t)}% of the master</p></div>
- ${E?`<div class="acts" style="margin:0"><button data-act="track-edit" data-id="${esc(id)}">Edit track</button><button class="pri" data-act="snap-new" data-track="${esc(id)}">Add snapshot</button></div>`:''}</div>
+ ${E?`<div class="acts" style="margin:0"><button data-act="track-edit" data-id="${esc(id)}">Edit track</button></div>`:''}</div>
  <div class="kpis">
  <div class="kpi"><b>${N(r.streams)}</b><span>Streams to date${r.s?' ('+D(r.s.date)+')':''}</span></div>
  <div class="kpi"><b>${N(r.day)}</b><span>Streams a day now</span></div>
@@ -419,11 +419,11 @@ function draw(){
  if(!S.ready){return}
  let html;
  if(h.startsWith('track-'))html=vTrack(h.slice(6));
- else html=({tracks:vTracks,licences:vLicences,money:vMoney,update:vUpdate,rates:vRates}[h]||vOverview)();
+ else html=({tracks:vTracks,licences:vLicences,money:vMoney,rates:vRates}[h]||vOverview)();
  const y=window.scrollY,same=draw.last===h;draw.last=h;
  document.getElementById('main').innerHTML=html;
  if(same)window.scrollTo(0,y);
- for(const a of document.querySelectorAll('#nav a')){const k=a.getAttribute('href').slice(1);a.classList.toggle('on',k===h||(k==='tracks'&&h.startsWith('track-'))||(k==='overview'&&!['tracks','licences','money','update','rates'].includes(h)&&!h.startsWith('track-')))}
+ for(const a of document.querySelectorAll('#nav a')){const k=a.getAttribute('href').slice(1);a.classList.toggle('on',k===h||(k==='tracks'&&h.startsWith('track-'))||(k==='overview'&&!['tracks','licences','money','rates'].includes(h)&&!h.startsWith('track-')))}
  for(const b of document.querySelectorAll('#curSeg button'))b.classList.toggle('on',b.dataset.cur===cur);
  if(ro){ro.disconnect();ro=null}
  const svg=document.getElementById('tchart');if(svg){const t=S.tracks.find(t=>t.id===h.slice(6));ro=new ResizeObserver(()=>chart(svg,t));ro.observe(svg)}
