@@ -63,8 +63,9 @@ td a{font-weight:600;text-decoration:none}
 .mark{text-align:center}.yes{color:var(--good);font-weight:700;font-size:18px}.no{color:var(--bad);font-weight:700;font-size:18px}
 .sortbtn{all:unset;cursor:pointer;font:inherit;color:inherit;white-space:nowrap}.sortbtn:hover{color:var(--ink)}.sortbtn:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--panel);color:var(--mut);white-space:nowrap;margin:2px 4px 2px 0}
-.subnav{display:inline-flex;gap:4px;margin:6px 0 20px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px}.subnav a{padding:10px 22px;text-decoration:none;color:var(--mut);font-weight:600;font-size:16px;border-radius:9px}.subnav a:hover{color:var(--ink);background:light-dark(#ebe8e3,#22272b)}.subnav a.on{background:var(--acc);color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15)}
-.scen{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}.scen>.small:first-child{min-width:190px;font-weight:600;color:var(--ink)}
+.subnav{display:inline-flex;gap:4px;margin:8px 0 6px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px}.subnav a{padding:10px 22px;text-decoration:none;color:var(--mut);font-weight:600;font-size:16px;border-radius:9px}.subnav a:hover{color:var(--ink);background:light-dark(#ebe8e3,#22272b)}.subnav a.on{background:var(--acc);color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.scenbox{display:flex;flex-wrap:wrap;gap:6px 28px;margin-top:14px}.scen{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.scen>.small:first-child{font-weight:600;color:var(--ink);margin-right:2px}.scen button.sm{padding:5px 10px}.scen button.pri .small{color:inherit;opacity:.85}
+.kpis.tight{margin-top:12px}.kpis.tight .kpi{padding-top:8px;padding-bottom:8px}.kpis.tight .kpi b{font-size:clamp(20px,2.2vw,26px)}
 .tierline td{font-weight:600;font-size:13px;padding:6px 10px;border-top:3px solid currentColor}
 .band1 td{background:light-dark(#fbf1d9,#2e2512)}
 .band2 td{background:light-dark(#fdecdf,#3a2216)}
@@ -596,22 +597,21 @@ function vForecast(){const F=forecastData();
  const tot=k=>F.rows.reduce((a,x)=>a+x[k],0),endCum=F.rows[F.rows.length-1].cum;
  const hrows=F.h.slice().reverse().map(x=>`<tr><td>${mlbl(x.m,1)}</td><td class="num">${x.st!=null?N(x.st):x.estSt!=null?`≈ ${N(x.estSt)}<br><span class="small">estimated</span>`:'<span class="small">not reported yet</span>'}</td><td class="num ${x.gS<0?'neg':x.gS>0?'pos':''}">${pct(x.gS)}${x.gapS>1?`<br><span class="small">a month, over ${x.gapS} months</span>`:''}</td><td class="small">${esc(x.src)}</td><td class="num">${x.rev!=null?money(x.rev):x.estRev!=null?`≈ ${money(x.estRev)}<br><span class="small">estimated${x.part?', '+money(x.part)+' reported so far':''}</span>`:x.part?`<span class="small">${money(x.part)} so far</span>`:'—'}</td><td class="num ${(x.gR??x.gRe)<0?'neg':(x.gR??x.gRe)>0?'pos':''}">${pct(x.gR!=null?x.gR:x.gRe)}${x.gR==null&&x.gRe!=null?'<br><span class="small">estimated</span>':''}</td></tr>`).join('');
  const frows=F.rows.map(x=>`<tr><td>${mlbl(x.m,1)}</td><td class="small">${x.rel.map(t=>esc(t.title)).join(', ')}</td><td class="num">${N(x.st)}</td><td class="num">${pct(x.gS)}</td><td class="num">${money(x.rev)}</td><td class="num">${pct(x.gR)}</td><td class="num">${x.com?money(x.com):'—'}</td><td class="num">${x.mk?money(x.mk):'—'}${x.rel.length>1?`<br><span class="small">${x.rel.length-x.own.length} × ${money(+FC.mkt||0)}</span>`:''}</td><td class="num">${money(x.oh)}</td><td class="num">${money(x.cost)}</td><td class="num ${x.p<0?'neg':'pos'}">${money(x.p)}</td><td class="num ${x.cum<0?'neg':'pos'}">${money(x.cum)}</td></tr>`).join('');
- const wbtn=n=>`<button class="sm ${!FC.scen&&FC.win===n&&FC.gS==null&&FC.gR==null?'pri':''}" data-fcwin="${n}">Last ${n} months · streams ${pct(F.w[n][0])}, revenue ${pct(F.w[n][1])}</button>`;
+ const wbtn=n=>`<button class="sm ${!FC.scen&&FC.win===n&&FC.gS==null&&FC.gR==null?'pri':''}" data-fcwin="${n}" title="Last ${n} months: streams ${pct(F.w[n][0])}, revenue ${pct(F.w[n][1])} a month">${n} mo <span class="small">${pct(F.w[n][0])} / ${pct(F.w[n][1])}</span></button>`;
  return head+`
- <p class="sub">A forward look for the whole catalogue: Spotify streams and revenue grow each month at the rates below (taken from history unless you change them), and costs come from upcoming releases.</p>
- <div class="kpis"><div class="kpi"><b>${pct(F.gS)}</b><span>Stream growth a month${FC.scen?` (${FC.scen[0]==='g'?'growth goal':'no releases'})`:FC.gS!=null?' (set by you)':` (last ${FC.win} months)`}</span></div>
+ <div class="kpis tight"><div class="kpi"><b>${pct(F.gS)}</b><span>Stream growth a month${FC.scen?` (${FC.scen[0]==='g'?'growth goal':'no releases'})`:FC.gS!=null?' (set by you)':` (last ${FC.win} months)`}</span></div>
  <div class="kpi"><b>${pct(F.gR)}</b><span>Revenue growth a month${FC.scen?` (${FC.scen[0]==='g'?'growth goal':'no releases'})`:FC.gR!=null?' (set by you)':` (last ${FC.win} months)`}</span></div>
  <div class="kpi"><b class="${F.cashNow+F.unpaid<0?'neg':'pos'}">${money(F.cashNow+F.unpaid)}</b><span>Starting position (Net position today)</span></div>
  <div class="kpi"><b>${M(tot('st'))}</b><span>Streams, next ${FC.months} months</span></div>
  <div class="kpi"><b>${money(tot('rev'))}</b><span>Revenue, next ${FC.months} months</span></div>
- <div class="kpi"><b class="${endCum<0?'neg':'pos'}">${money(endCum)}</b><span>Position by ${mlbl(F.rows[F.rows.length-1].m,1)}</span></div></div></div></section>
- <section class="band"><div class="wrap"><h2>Scenarios</h2>
+ <div class="kpi"><b class="${endCum<0?'neg':'pos'}">${money(endCum)}</b><span>Position by ${mlbl(F.rows[F.rows.length-1].m,1)}</span></div></div>
+ <div class="scenbox">
  <div class="scen"><span class="small">Growth goals</span>${[0,3,6,10].map(v=>`<button class="sm ${FC.scen==='g'+v?'pri':''}" data-fcscen="g${v}">${v?'+'+v:0}%</button>`).join('')}</div>
- <div class="scen"><span class="small">No releases: degradation</span>${[0,3,6,10].map(v=>`<button class="sm ${FC.scen==='n'+v?'pri':''}" data-fcscen="n${v}">${v?'−'+v:0}%</button>`).join('')}<span class="small">sets marketing per release to A$0</span></div>
- <div class="scen"><span class="small">Base growth on history</span>${wbtn(3)}${wbtn(6)}${wbtn(12)}</div>
- <p class="small">Each button sets stream and revenue growth a month for the forecast below; change them further under Assumptions.</p></div></section>
- <section class="band"><div class="wrap"><h2>Profit and loss over time: actuals and forecast</h2>
- <div class="fig" style="min-height:380px"><svg id="fpchart" role="img" aria-label="Monthly revenue and costs with running position, actuals then forecast"></svg></div>
+ <div class="scen"><span class="small">No releases: decline</span>${[0,3,6,10].map(v=>`<button class="sm ${FC.scen==='n'+v?'pri':''}" data-fcscen="n${v}">${v?'−'+v:0}%</button>`).join('')}<span class="small">marketing per release A$0</span></div>
+ <div class="scen"><span class="small">History (streams / revenue)</span>${wbtn(3)}${wbtn(6)}${wbtn(12)}</div>
+ </div>
+ <h2 style="margin:18px 0 6px">Profit and loss over time: actuals and forecast</h2>
+ <div class="fig" style="min-height:340px"><svg id="fpchart" role="img" aria-label="Monthly revenue and costs with running position, actuals then forecast"></svg></div>
  <div class="legend"><span><i style="background:var(--good)"></i>Revenue</span><span><i style="background:var(--acc)"></i>Costs</span><span><i style="background:var(--teal);height:3px;vertical-align:3px"></i>Running position</span><span>Faded bars and dashed line = forecast</span><span><i style="background:var(--mut);width:2px;height:12px"></i>Released</span><span><i style="background:var(--teal);width:2px;height:12px"></i>Planned release</span></div>
  <p class="small">Actual months come from the Actuals tab (DistroKid by sale month, paid costs). The forecast starts from the Net position on the Actuals tab (${money(F.cashNow+F.unpaid)}), then adds forecast revenue less committed costs, marketing per release and other costs each month.</p></div></section>
  <section class="band"><div class="wrap"><h2>Assumptions</h2>
