@@ -750,10 +750,10 @@ function vForecast(){const F=forecastData();
  <div class="kpi"><b>${money(tot('rev'))}</b><span>Revenue, next ${FC.months} months</span></div>
  <div class="kpi"><b class="${endCum<0?'neg':'pos'}">${money(endCum)}</b><span>Position by ${mlbl(F.rows[F.rows.length-1].m,1)}</span></div></div>
  <div class="scenbox"><div class="scol">
- <div class="scen"><span class="small">Growth goals</span>${[0,3,6,10].map(v=>`<button class="sm ${FC.scen==='g'+v?'pri':''}" data-fcscen="g${v}">${v?'+'+v:0}%</button>`).join('')}</div>
+ <div class="scen"><span class="small">Growth goals</span>${[0,3,6,10,20].map(v=>`<button class="sm ${FC.scen==='g'+v?'pri':''}" data-fcscen="g${v}">${v?'+'+v:0}%</button>`).join('')}</div>
  <div class="scen"><span class="small">History</span>${wbtn(3)}${wbtn(6)}${wbtn(12)}</div>
  </div><div class="scol">
- <div class="scen"><span class="small">No releases: decline</span>${[0,3,6,10].map(v=>`<button class="sm ${FC.scen==='n'+v?'pri':''}" data-fcscen="n${v}">${v?'−'+v:0}%</button>`).join('')}<span class="small">marketing per release A$0</span></div>
+ <div class="scen"><span class="small">No releases: decline</span>${[0,3,6,10,20].map(v=>`<button class="sm ${FC.scen==='n'+v?'pri':''}" data-fcscen="n${v}">${v?'−'+v:0}%</button>`).join('')}<span class="small">marketing per release A$0</span></div>
  <form id="fcF" class="scen fcf">
  <label><span class="small">Marketing per release (A$)</span><input type="number" step="50" name="mkt" value="${esc(FC.mkt)}"></label>
  <label><span class="small">Other costs a month (A$)</span><input type="number" step="10" name="oh" value="${esc(FC.oh)}"></label>
