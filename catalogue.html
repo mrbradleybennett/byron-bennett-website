@@ -64,6 +64,7 @@ td a{font-weight:600;text-decoration:none}
 .sortbtn{all:unset;cursor:pointer;font:inherit;color:inherit;white-space:nowrap}.sortbtn:hover{color:var(--ink)}.sortbtn:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--panel);color:var(--mut);white-space:nowrap;margin:2px 4px 2px 0}
 .subnav{display:flex;gap:4px;margin:4px 0 14px;border-bottom:1px solid var(--line)}.subnav a{padding:8px 14px;text-decoration:none;color:var(--mut);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}.subnav a.on{color:var(--ink);border-bottom-color:var(--ink)}
+.scen{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}.scen>.small:first-child{min-width:190px;font-weight:600;color:var(--ink)}
 .tierline td{font-weight:600;font-size:13px;padding:6px 10px;border-top:3px solid currentColor}
 .band1 td{background:light-dark(#fbf1d9,#2e2512)}
 .band2 td{background:light-dark(#fdecdf,#3a2216)}
@@ -595,21 +596,25 @@ function vForecast(){const F=forecastData();
  const tot=k=>F.rows.reduce((a,x)=>a+x[k],0),endCum=F.rows[F.rows.length-1].cum;
  const hrows=F.h.slice().reverse().map(x=>`<tr><td>${mlbl(x.m,1)}</td><td class="num">${x.st!=null?N(x.st):x.estSt!=null?`≈ ${N(x.estSt)}<br><span class="small">estimated</span>`:'<span class="small">not reported yet</span>'}</td><td class="num ${x.gS<0?'neg':x.gS>0?'pos':''}">${pct(x.gS)}${x.gapS>1?`<br><span class="small">a month, over ${x.gapS} months</span>`:''}</td><td class="small">${esc(x.src)}</td><td class="num">${x.rev!=null?money(x.rev):x.estRev!=null?`≈ ${money(x.estRev)}<br><span class="small">estimated${x.part?', '+money(x.part)+' reported so far':''}</span>`:x.part?`<span class="small">${money(x.part)} so far</span>`:'—'}</td><td class="num ${(x.gR??x.gRe)<0?'neg':(x.gR??x.gRe)>0?'pos':''}">${pct(x.gR!=null?x.gR:x.gRe)}${x.gR==null&&x.gRe!=null?'<br><span class="small">estimated</span>':''}</td></tr>`).join('');
  const frows=F.rows.map(x=>`<tr><td>${mlbl(x.m,1)}</td><td class="small">${x.rel.map(t=>esc(t.title)).join(', ')}</td><td class="num">${N(x.st)}</td><td class="num">${pct(x.gS)}</td><td class="num">${money(x.rev)}</td><td class="num">${pct(x.gR)}</td><td class="num">${x.com?money(x.com):'—'}</td><td class="num">${x.mk?money(x.mk):'—'}${x.rel.length>1?`<br><span class="small">${x.rel.length-x.own.length} × ${money(+FC.mkt||0)}</span>`:''}</td><td class="num">${money(x.oh)}</td><td class="num">${money(x.cost)}</td><td class="num ${x.p<0?'neg':'pos'}">${money(x.p)}</td><td class="num ${x.cum<0?'neg':'pos'}">${money(x.cum)}</td></tr>`).join('');
- const wbtn=n=>`<button class="sm ${FC.win===n&&FC.gS==null&&FC.gR==null?'pri':''}" data-fcwin="${n}">Last ${n} months · streams ${pct(F.w[n][0])}, revenue ${pct(F.w[n][1])}</button>`;
+ const wbtn=n=>`<button class="sm ${!FC.scen&&FC.win===n&&FC.gS==null&&FC.gR==null?'pri':''}" data-fcwin="${n}">Last ${n} months · streams ${pct(F.w[n][0])}, revenue ${pct(F.w[n][1])}</button>`;
  return head+`
  <p class="sub">A forward look for the whole catalogue: Spotify streams and revenue grow each month at the rates below (taken from history unless you change them), and costs come from upcoming releases.</p>
- <div class="kpis"><div class="kpi"><b>${pct(F.gS)}</b><span>Stream growth a month${FC.gS!=null?' (set by you)':` (last ${FC.win} months)`}</span></div>
- <div class="kpi"><b>${pct(F.gR)}</b><span>Revenue growth a month${FC.gR!=null?' (set by you)':` (last ${FC.win} months)`}</span></div>
+ <div class="kpis"><div class="kpi"><b>${pct(F.gS)}</b><span>Stream growth a month${FC.scen?` (${FC.scen[0]==='g'?'growth goal':'no releases'})`:FC.gS!=null?' (set by you)':` (last ${FC.win} months)`}</span></div>
+ <div class="kpi"><b>${pct(F.gR)}</b><span>Revenue growth a month${FC.scen?` (${FC.scen[0]==='g'?'growth goal':'no releases'})`:FC.gR!=null?' (set by you)':` (last ${FC.win} months)`}</span></div>
  <div class="kpi"><b class="${F.cashNow+F.unpaid<0?'neg':'pos'}">${money(F.cashNow+F.unpaid)}</b><span>Starting position (Net position today)</span></div>
  <div class="kpi"><b>${M(tot('st'))}</b><span>Streams, next ${FC.months} months</span></div>
  <div class="kpi"><b>${money(tot('rev'))}</b><span>Revenue, next ${FC.months} months</span></div>
  <div class="kpi"><b class="${endCum<0?'neg':'pos'}">${money(endCum)}</b><span>Position by ${mlbl(F.rows[F.rows.length-1].m,1)}</span></div></div></div></section>
+ <section class="band"><div class="wrap"><h2>Scenarios</h2>
+ <div class="scen"><span class="small">Growth goals</span>${[0,3,6,10].map(v=>`<button class="sm ${FC.scen==='g'+v?'pri':''}" data-fcscen="g${v}">${v?'+'+v:0}%</button>`).join('')}</div>
+ <div class="scen"><span class="small">No releases: degradation</span>${[0,3,6,10].map(v=>`<button class="sm ${FC.scen==='n'+v?'pri':''}" data-fcscen="n${v}">${v?'−'+v:0}%</button>`).join('')}<span class="small">sets marketing per release to A$0</span></div>
+ <div class="scen"><span class="small">Base growth on history</span>${wbtn(3)}${wbtn(6)}${wbtn(12)}</div>
+ <p class="small">Each button sets stream and revenue growth a month for the forecast below; change them further under Assumptions.</p></div></section>
  <section class="band"><div class="wrap"><h2>Profit and loss over time: actuals and forecast</h2>
  <div class="fig" style="min-height:380px"><svg id="fpchart" role="img" aria-label="Monthly revenue and costs with running position, actuals then forecast"></svg></div>
  <div class="legend"><span><i style="background:var(--good)"></i>Revenue</span><span><i style="background:var(--acc)"></i>Costs</span><span><i style="background:var(--teal);height:3px;vertical-align:3px"></i>Running position</span><span>Faded bars and dashed line = forecast</span><span><i style="background:var(--mut);width:2px;height:12px"></i>Released</span><span><i style="background:var(--teal);width:2px;height:12px"></i>Planned release</span></div>
  <p class="small">Actual months come from the Actuals tab (DistroKid by sale month, paid costs). The forecast starts from the Net position on the Actuals tab (${money(F.cashNow+F.unpaid)}), then adds forecast revenue less committed costs, marketing per release and other costs each month.</p></div></section>
  <section class="band"><div class="wrap"><h2>Assumptions</h2>
- <div class="acts" style="flex-wrap:wrap;gap:8px;margin-bottom:14px"><span class="small" style="align-self:center">Base growth on history:</span>${wbtn(3)}${wbtn(6)}${wbtn(12)}</div>
  <form id="fcF" class="acts" style="flex-wrap:wrap;align-items:end;gap:12px">
  <label>Stream growth a month (%)<input type="number" step="0.1" name="gS" value="${(F.gS*100).toFixed(1)}" style="width:120px"></label>
  <label>Revenue growth a month (%)<input type="number" step="0.1" name="gR" value="${(F.gR*100).toFixed(1)}" style="width:120px"></label>
@@ -805,7 +810,11 @@ let fileTarget=null;
 document.addEventListener('click',e=>{
  const c=e.target.closest('[data-cur]');if(c){cur=c.dataset.cur;try{localStorage.setItem('bbcur',cur)}catch(x){}render();return}
  const lso=e.target.closest('[data-lsort]');if(lso){const k=lso.dataset.lsort;const d0=['unl','exc','fee','files','master'].includes(k)?-1:1;lSort=lSort.k!==k?{k,d:d0}:lSort.d===d0?{k,d:-d0}:{k:'',d:1};try{localStorage.setItem('bblsort',JSON.stringify(lSort))}catch(x){}render();return}
- const fw=e.target.closest('[data-fcwin]');if(fw){FC.win=+fw.dataset.fcwin;FC.gS=null;FC.gR=null;saveFC();render();return}
+ const restoreMkt=()=>{if(FC.mkt===0&&FC.mktSaved!=null)FC.mkt=FC.mktSaved};
+ const fw=e.target.closest('[data-fcwin]');if(fw){FC.win=+fw.dataset.fcwin;FC.gS=null;FC.gR=null;FC.scen='';restoreMkt();saveFC();render();return}
+ const fsc=e.target.closest('[data-fcscen]');if(fsc){const k=fsc.dataset.fcscen,v=+k.slice(1);
+  if(k[0]==='g'){restoreMkt();FC.gS=v;FC.gR=v}else{if(FC.mkt!==0)FC.mktSaved=FC.mkt;FC.mkt=0;FC.gS=-v;FC.gR=-v}
+  FC.scen=k;saveFC();render();return}
  const pmc=e.target.closest('[data-pmonth]');if(pmc){e.preventDefault();pMonth=pMonth===pmc.dataset.pmonth?'':pmc.dataset.pmonth;render();return}
  const cso=e.target.closest('[data-csort]');if(cso){const k=cso.dataset.csort;const d0=['spent','budget','clicks','start'].includes(k)?-1:1;cSort=cSort.k!==k?{k,d:d0}:cSort.d===d0?{k,d:-d0}:{k:'',d:1};try{localStorage.setItem('bbcsort',JSON.stringify(cSort))}catch(x){}render();return}
  const ps=e.target.closest('[data-psort]');if(ps){const k=ps.dataset.psort;const d0=['title'].includes(k)?1:-1;pSort=pSort.k!==k?{k,d:d0}:pSort.d===d0?{k,d:-d0}:{k:'',d:1};try{localStorage.setItem('bbpsort',JSON.stringify(pSort))}catch(x){}render();return}
@@ -838,7 +847,7 @@ document.addEventListener('submit',async e=>{
   for(const [k,v] of fd.entries()){if(!k.startsWith('m__')||v==='')continue;const id=k.slice(3);try{await put('monthly',id+'_'+m,{trackId:id,month:m,streams:+v});n++}catch(err){toast('Failed on '+tname(id)+': '+err.message)}}
   toast('Saved '+n+' track'+(n===1?'':'s')+' for '+m)}
  if(e.target.id==='fcF'){e.preventDefault();const fd=new FormData(e.target);const F0=forecastData();const gS=+fd.get('gS'),gR=+fd.get('gR');
-  FC.gS=Math.abs(gS-F0.dS*100)<.05?null:gS;FC.gR=Math.abs(gR-F0.dR*100)<.05?null:gR;FC.mkt=+fd.get('mkt')||0;FC.oh=+fd.get('oh')||0;FC.months=+fd.get('months')||12;saveFC();render();return}
+  FC.gS=Math.abs(gS-F0.dS*100)<.05?null:gS;FC.gR=Math.abs(gR-F0.dR*100)<.05?null:gR;FC.scen='';FC.mkt=+fd.get('mkt')||0;FC.oh=+fd.get('oh')||0;FC.months=+fd.get('months')||12;saveFC();render();return}
  if(e.target.id==='scaleF'){e.preventDefault();const fd=new FormData(e.target);const b=+fd.get('baseEUR'),st=+fd.get('stepEUR');if(!(b>0)||st<0){toast('Enter a base above 0 and a scale amount of 0 or more');return}
   try{await setDoc(dref('config','scaling'),{baseEUR:b,stepEUR:st,updated:today()},{merge:true});toast('Framework updated')}catch(err){toast('Save failed: '+err.message)}}
  if(e.target.id==='ratesF'){e.preventDefault();const fd=new FormData(e.target);const v={ratePerM:+fd.get('ratePerM'),usdAud:+fd.get('usdAud'),eurAud:+fd.get('eurAud'),updated:today()};
