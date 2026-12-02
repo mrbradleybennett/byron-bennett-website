@@ -154,8 +154,10 @@ const HL=t=>[+t.hlLow||90,+t.hlLikely||150,+t.hlHigh||270];
 const fc=(t,s)=>{if(!s)return null;const d=perDay(s);return HL(t).map(h=>(+s.streams||0)+d*h/0.693)};
 /* ---- actuals: DistroKid earnings by sale month vs Spotify streams in the same month ---- */
 const dkOf=id=>S.revenue.filter(r=>r.trackId===id&&r.saleMonth);
-const spot=(id,m)=>{const x=S.monthly.find(y=>y.trackId===id&&y.month===m);return x?+x.streams||0:0};
-function matched(id){let e=0,st=0,n=0;for(const r of dkOf(id)){const v=spot(id,r.saleMonth);if(v){e+=+r.amount||0;st+=v;n++}}return{e,st,n}}
+const spDK=(id,m)=>dkOf(id).filter(r=>r.saleMonth===m).reduce((a,r)=>a+(+r.spPlays||0),0);
+const spot=(id,m)=>{const v=spDK(id,m);if(v)return v;const x=S.monthly.find(y=>y.trackId===id&&y.month===m);return x?+x.streams||0:0};
+function matched(id){let e=0,st=0,n=0;const by={};for(const r of dkOf(id))by[r.saleMonth]=(by[r.saleMonth]||0)+(+r.amount||0);for(const m in by){const v=spot(id,m);if(v){e+=by[m];st+=v;n++}}return{e,st,n}}
+const lastSpM=id=>[...new Set(dkOf(id).map(r=>r.saleMonth))].filter(m=>spDK(id,m)>0).sort().pop()||'';
 function catRate(){let e=0,st=0;for(const t of S.tracks){const m=matched(t.id);e+=m.e;st+=m.st*ms(t)/100}return st?e/st*1e6:0}
 /* US$ per 1M Spotify streams for this track: its own actual, else the catalogue actual scaled to its master share, else the setting */
 function rateFor(t){const m=matched(t.id);if(m.st)return{usd:m.e/m.st*1e6,kind:'actual'};const c=catRate();if(c)return{usd:c*ms(t)/100,kind:'catalogue actual'};return{usd:R().ratePerM*ms(t)/100,kind:'estimate'}}
@@ -172,7 +174,11 @@ function roll(t){const s=latest(t.id),f=fc(t,s),rt=rateFor(t),ps=rt.usd/1e6*R().
  const mine=S.revenue.filter(r=>r.trackId===t.id);const rev=sumAUD(earnRev(mine));
  const dk=mine.filter(r=>r.saleMonth),actual=sumAUD(dk),other=sumAUD(earnRev(mine.filter(r=>!r.saleMonth)));
  const streams=s?+s.streams||0:0;let unrep=streams,lastM='';
- if(dk.length){lastM=dk.map(r=>r.saleMonth).sort().pop();
+ const hasSp=S.revenue.some(r=>+r.spPlays>0);
+ if(dk.length&&hasSp){lastM=lastSpM(t.id);
+  /* Spotify streams DistroKid hasn't paid for yet: everything after the last month it reported Spotify for this track */
+  if(lastM){const end=new Date(lastM+'-01T00:00:00Z');end.setUTCMonth(end.getUTCMonth()+1);const days=s?Math.max(0,(new Date(s.date+'T00:00:00Z')-end)/864e5):0;unrep=Math.min(streams,perDay(s)*days)}}
+ else if(dk.length){lastM=dk.map(r=>r.saleMonth).sort().pop();
   const rel=(t.release||lastM+'-01').slice(0,7),need=monthsBetween(rel,lastM);
   if(need.every(m=>spot(t.id,m)>0))unrep=Math.max(0,streams-need.reduce((a,m)=>a+spot(t.id,m),0));
   else{const end=new Date(lastM+'-01T00:00:00Z');end.setUTCMonth(end.getUTCMonth()+1);const days=s?Math.max(0,(new Date(s.date+'T00:00:00Z')-end)/864e5):0;unrep=Math.min(streams,perDay(s)*days)}}
@@ -216,7 +222,7 @@ function vOverview(){
  for(const t of S.tracks.filter(t=>t.status==='upcoming'))attn.push(`<li><a href="#track-${esc(t.id)}">${esc(t.title)}</a> — releases ${D(t.release)}${tags(flags(t,roll(t)).filter(f=>f[0]==='warn'))}</li>`);
  return`<section class="band"><div class="wrap">
  <h1>${M(L[1])} lifetime streams forecast across ${rs.length} tracks</h1>
- <p class="sub">Likely case from the latest snapshot (${D(last)}), range ${M(L[0])}–${M(L[2])}. Estimates use US$${N(R().ratePerM)} per 1M streams until actuals are in, after the share of each master Byron doesn't own, before publishing.${cr?` Actual so far: US$${N(cr)} per 1M Spotify streams of Byron's share (DistroKid earnings ÷ Spotify streams, same months).`:dkRate?` DistroKid reports so far pay US$${N(dkRate)} per 1M plays across all stores.`:''}</p>
+ <p class="sub">Likely case from the latest snapshot (${D(last)}), range ${M(L[0])}–${M(L[2])}. ${cr?`Each track is projected at its own actual DistroKid earnings per 1M Spotify streams. Tracks DistroKid hasn't paid Spotify for yet use the catalogue actual, US$${N(cr)} per 1M at a full master share, scaled to Byron's share.`:`Estimates use US$${N(R().ratePerM)} per 1M streams until actuals are in, after the share of each master Byron doesn't own, before publishing.${dkRate?` DistroKid reports so far pay US$${N(dkRate)} per 1M plays across all stores.`:''}`}</p>
  <div class="kpis">
  <div class="kpi"><b>${M(tot('streams'))}</b><span>Streams to date</span></div>
  <div class="kpi"><b>${N(tot('day'))}</b><span>Streams a day now</span></div>
@@ -233,7 +239,7 @@ function vOverview(){
  ${genRev||gen.length?`<tr><td>Catalogue-wide costs &amp; revenue</td><td></td><td></td><td></td><td></td><td class="num">${genRev?money(genRev):'—'}</td><td></td><td class="num">${money(genPaid)}</td><td class="num neg">${money(-genPaid)}</td><td class="num neg">${money(-genPaid-genCom)}</td></tr>`:''}
  <tr class="tot"><td>Total</td><td></td><td class="num">${N(tot('streams'))}</td><td class="num">${N(tot('day'))}</td><td class="num">${M(L[1])}</td><td class="num">${money(est+genRev)}</td><td class="num">${cr?'US$'+N(cr):''}</td><td class="num">${money(allPaid)}</td><td class="num">${money(est+genRev-allPaid)}</td><td class="num">${money(fRev+genRev-allPaid-allCom)}</td></tr>
  </tbody></table></div>
- <p class="small">“Earned” uses actual DistroKid earnings for the months DistroKid has reported, plus streams × the per-1M rate for streams it hasn't reported yet. “Per 1M streams” is what each track actually earns per 1M Spotify streams where DistroKid earnings and monthly Spotify streams overlap; otherwise the catalogue's actual rate scaled to Byron's master share, or the setting on the Rates page. DistroKid withdrawals are cash transfers and aren't counted. Lifetime profit takes off committed costs too.</p></div></section>
+ <p class="small">“Earned” uses actual DistroKid earnings for the months DistroKid has reported, plus streams × the per-1M rate for streams it hasn't reported yet. “Per 1M streams” is what each track actually earns from DistroKid (all stores) per 1M Spotify streams, over the months DistroKid has reported Spotify for it, and it drives each track's forecast; otherwise the catalogue's actual rate scaled to Byron's master share, or the setting on the Rates page. DistroKid withdrawals are cash transfers and aren't counted. Lifetime profit takes off committed costs too.</p></div></section>
  ${attn.length?`<section class="band"><div class="wrap"><h2>Needs attention</h2><ul class="att">${attn.join('')}</ul></div></section>`:''}`}
 
 function emptyCat(){return`<section class="band"><div class="wrap"><h1>No tracks yet</h1><p class="sub">Add a track to start the catalogue.</p>${S.canEdit?'<div class="acts"><button class="pri" data-act="track-new">Add track</button></div>':''}</div></section>`}
@@ -312,8 +318,8 @@ function monthTable(t,r){
  if(!ms_.length)return'';
  const rows=ms_.map(m=>{const d=dkOf(t.id).filter(x=>x.saleMonth===m),e=d.reduce((a,x)=>a+(+x.amount||0),0),pl=d.reduce((a,x)=>a+(+x.dkPlays||0),0),sp=spot(t.id,m);
   return`<tr><td>${esc(m)}</td><td class="num">${sp?N(sp):'—'}</td><td class="num">${pl?N(pl):'—'}</td><td class="num">${d.length?'US$'+e.toLocaleString('en-AU',{maximumFractionDigits:2}):'—'}</td><td class="num">${d.length&&sp?'US$'+N(e/sp*1e6):'—'}</td></tr>`}).join('');
- return`<section class="band"><div class="wrap"><h2>Actuals by month</h2><p class="small" style="margin-top:-6px">Per 1M = DistroKid earnings (all stores) ÷ Spotify streams that month. Used rate: US$${N(r.rate.usd)} per 1M (${esc(r.rate.kind)}).</p>
- <div class="scroll"><table><thead><tr><th>Month</th><th class="num">Spotify streams</th><th class="num">DistroKid plays (all stores)</th><th class="num">DistroKid earnings</th><th class="num">Per 1M Spotify streams</th></tr></thead><tbody>${rows}</tbody></table></div></div></section>`}
+ return`<section class="band"><div class="wrap"><h2>Actuals by month</h2><p class="small" style="margin-top:-6px">Per 1M = DistroKid earnings (all stores) ÷ the Spotify streams DistroKid paid for that month (Spotify for Artists figure where DistroKid hasn't reported Spotify). Months without Spotify aren't in the rate. Used rate: US$${N(r.rate.usd)} per 1M (${esc(r.rate.kind)}).</p>
+ <div class="scroll"><table><thead><tr><th>Month</th><th class="num">Spotify streams paid</th><th class="num">DistroKid plays (all stores)</th><th class="num">DistroKid earnings</th><th class="num">Per 1M Spotify streams</th></tr></thead><tbody>${rows}</tbody></table></div></div></section>`}
 function ledger(items,kind,showTrack){
  if(!items.length)return'<p class="empty">Nothing recorded yet.</p>';
  const E=S.canEdit;
@@ -356,18 +362,18 @@ function parseDK(txt,label){
  const H=split(lines[0]).map(h=>h.trim().toLowerCase());const col=(...ns)=>H.findIndex(h=>ns.some(n=>h===n||h.startsWith(n)));
  const iM=col('sale month'),iI=col('isrc'),iE=col('earnings (usd)','earnings'),iQ=col('quantity'),iT=col('title'),iS=col('store');
  if(iM<0||iE<0)throw new Error('expected DistroKid columns "Sale Month" and "Earnings (USD)"');
- const isrcMap={};for(const t of S.tracks){for(const x of [t.isrc,...String(t.notes||'').match(/\b[A-Z]{2}[A-Z0-9]{3}\d{7}\b/g)||[]])if(x)isrcMap[String(x).trim().toUpperCase()]=t.id}
+ const isrcMap={};for(const t of S.tracks){for(const x of [...Object.keys(t).filter(k=>/isrc/i.test(k)).map(k=>t[k]),...String(t.notes||'').match(/\b[A-Z]{2}[A-Z0-9]{3}\d{7}\b/g)||[]])if(x)isrcMap[String(x).trim().toUpperCase()]=t.id}
  const agg={};let n=0;
  for(const l of lines.slice(1)){const c=split(l);const m=(c[iM]||'').trim().slice(0,7);if(!/^\d{4}-\d\d$/.test(m))continue;
   const isrc=(iI>=0?c[iI]:'').trim().toUpperCase()||'NOISRC';const k=isrc+'_'+m;
-  const a=agg[k]=agg[k]||{isrc,month:m,title:iT>=0?(c[iT]||'').trim():'',earn:0,plays:0,stores:new Set()};
-  a.earn+=parseFloat(c[iE])||0;a.plays+=parseFloat(iQ>=0?c[iQ]:0)||0;if(iS>=0)a.stores.add((c[iS]||'').trim());n++}
+  const a=agg[k]=agg[k]||{isrc,month:m,title:iT>=0?(c[iT]||'').trim():'',earn:0,plays:0,sp:0,stores:new Set()};
+  a.earn+=parseFloat(c[iE])||0;const q=parseFloat(iQ>=0?c[iQ]:0)||0;a.plays+=q;if(iS>=0&&/^spotify$/i.test((c[iS]||'').trim()))a.sp+=q;if(iS>=0)a.stores.add((c[iS]||'').trim());n++}
  const rows=Object.values(agg).map(a=>({...a,trackId:isrcMap[a.isrc]||''}));if(!rows.length)throw new Error('no dated rows found');
  const tot=rows.reduce((x,r)=>x+r.earn,0),un=rows.filter(r=>!r.trackId);const months=[...new Set(rows.map(r=>r.month))].sort();
  dkPending={rows,summary:`${label}: ${N(n)} lines, ${months[0]} to ${months[months.length-1]}, US$${tot.toLocaleString('en-AU',{maximumFractionDigits:2})} across ${rows.length} track-months.${un.length?' '+un.length+' couldn\'t be matched to a track by ISRC ('+[...new Set(un.map(r=>r.title||r.isrc))].slice(0,4).join(', ')+') and will be filed as catalogue-wide.':''}`};render()}
 async function dkGo(){if(!dkPending)return;const rs=dkPending.rows;
  try{for(let k=0;k<rs.length;k+=400){const b=writeBatch(fs);for(const r of rs.slice(k,k+400)){const id=('dk-'+r.isrc+'-'+r.month).replace(/[^\w.~:@+-]/g,'');
-   b.set(dref('revenue',id),{trackId:r.trackId,date:r.month+'-01',source:'DistroKid (streaming)',description:`DistroKid earnings, sale month ${r.month}${r.trackId?'':' — '+(r.title||r.isrc)}, ${N(r.plays)} plays`,amount:Math.round(r.earn*100)/100,currency:'USD',dkPlays:r.plays,saleMonth:r.month,isrc:r.isrc})}await b.commit()}
+   b.set(dref('revenue',id),{trackId:r.trackId,date:r.month+'-01',source:'DistroKid (streaming)',description:`DistroKid earnings, sale month ${r.month}${r.trackId?'':' — '+(r.title||r.isrc)}, ${N(r.plays)} plays`,amount:Math.round(r.earn*100)/100,currency:'USD',dkPlays:r.plays,spPlays:r.sp,saleMonth:r.month,isrc:r.isrc})}await b.commit()}
   toast('Imported '+rs.length+' monthly totals');dkPending=null;render()}catch(err){toast('Import failed: '+err.message)}}
 function vMoney(){
  const f=x=>!mFilter||(mFilter==='_'?!x.trackId:x.trackId===mFilter);
