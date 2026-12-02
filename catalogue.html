@@ -64,7 +64,7 @@ td a{font-weight:600;text-decoration:none}
 .sortbtn{all:unset;cursor:pointer;font:inherit;color:inherit;white-space:nowrap}.sortbtn:hover{color:var(--ink)}.sortbtn:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--panel);color:var(--mut);white-space:nowrap;margin:2px 4px 2px 0}
 .subnav{display:inline-flex;gap:4px;margin:8px 0 6px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px}.subnav a{padding:10px 22px;text-decoration:none;color:var(--mut);font-weight:600;font-size:16px;border-radius:9px}.subnav a:hover{color:var(--ink);background:light-dark(#ebe8e3,#22272b)}.subnav a.on{background:var(--acc);color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15)}
-.scenbox{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 28px;margin-top:14px}.scol{display:flex;flex-direction:column;gap:8px}.fcf{gap:12px;align-items:end}.fcf label{font-size:13px}.fcf input,.fcf select{width:120px;padding:6px 8px}.scen{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.scen>.small:first-child{font-weight:600;color:var(--ink);margin-right:2px}.scen button.sm{padding:5px 10px}.scen button.pri .small{color:inherit;opacity:.85}
+.scenbox{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 28px;margin-top:14px}.scol{display:flex;flex-direction:column;gap:8px}.fcf{gap:8px 18px;align-items:center}.fcf label{display:inline-flex;flex-direction:row;align-items:center;gap:6px;margin:0}.fcf label .small{font-weight:600;color:var(--ink);white-space:nowrap}.fcf input,.fcf select{width:84px;padding:4px 8px;font-size:14px;margin:0;min-height:0;height:34px}.scen{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.scen>.small:first-child{font-weight:600;color:var(--ink);margin-right:2px}.scen button.sm{padding:5px 10px}.scen button.pri .small{color:inherit;opacity:.85}
 .kpis.tight{margin-top:12px}.kpis.tight .kpi{padding-top:8px;padding-bottom:8px}.kpis.tight .kpi b{font-size:clamp(20px,2.2vw,26px)}
 .tierline td{font-weight:600;font-size:13px;padding:6px 10px;border-top:3px solid currentColor}
 .band1 td{background:light-dark(#fbf1d9,#2e2512)}
@@ -611,9 +611,9 @@ function vForecast(){const F=forecastData();
  </div><div class="scol">
  <div class="scen"><span class="small">No releases: decline</span>${[0,3,6,10].map(v=>`<button class="sm ${FC.scen==='n'+v?'pri':''}" data-fcscen="n${v}">${v?'−'+v:0}%</button>`).join('')}<span class="small">marketing per release A$0</span></div>
  <form id="fcF" class="scen fcf">
- <label>Marketing per release (A$)<input type="number" step="50" name="mkt" value="${esc(FC.mkt)}"></label>
- <label>Other costs a month (A$)<input type="number" step="10" name="oh" value="${esc(FC.oh)}"></label>
- <label>Months ahead<select name="months">${[6,12,18,24].map(n=>`<option ${FC.months===n?'selected':''}>${n}</option>`).join('')}</select></label></form>
+ <label><span class="small">Marketing per release (A$)</span><input type="number" step="50" name="mkt" value="${esc(FC.mkt)}"></label>
+ <label><span class="small">Other costs a month (A$)</span><input type="number" step="10" name="oh" value="${esc(FC.oh)}"></label>
+ <label><span class="small">Months ahead</span><select name="months">${[6,12,18,24].map(n=>`<option ${FC.months===n?'selected':''}>${n}</option>`).join('')}</select></label></form>
  </div> </div>
  <h2 style="margin:18px 0 6px">Profit and loss over time: actuals and forecast</h2>
  <div class="fig" style="min-height:310px"><svg id="fpchart" role="img" aria-label="Monthly revenue and costs with running position, actuals then forecast"></svg></div>
