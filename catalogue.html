@@ -467,6 +467,8 @@ async function dkGo(){if(!dkPending)return;const rs=dkPending.rows;
  try{for(let k=0;k<rs.length;k+=400){const b=writeBatch(fs);for(const r of rs.slice(k,k+400)){const id=('dk-'+r.isrc+'-'+r.month).replace(/[^\w.~:@+-]/g,'');
    b.set(dref('revenue',id),{trackId:r.trackId,date:r.month+'-01',source:'DistroKid (streaming)',description:`DistroKid earnings, sale month ${r.month}${r.trackId?'':' — '+(r.title||r.isrc)}, ${N(r.plays)} plays`,amount:Math.round(r.earn*100)/100,currency:'USD',dkPlays:r.plays,spPlays:r.sp,saleMonth:r.month,isrc:r.isrc})}await b.commit()}
   toast('Imported '+rs.length+' monthly totals');dkPending=null;render()}catch(err){toast('Import failed: '+err.message)}}
+let pMonth='',pdOpen=false;
+document.addEventListener('toggle',e=>{if(e.target.id==='pmDetails')pdOpen=e.target.open},true);
 /* monthly P&L series for the current filter: paid costs by cost date, earned revenue by date (DistroKid by sale month; withdrawals excluded) */
 function pnlSeries(){const f=x=>!mFilter||(mFilter==='_'?!x.trackId:x.trackId===mFilter);
  const cs=S.costs.filter(f).filter(c=>c.status!=='committed'&&c.date),rv=earnRev(S.revenue.filter(f)).filter(r=>r.date);
@@ -486,11 +488,13 @@ function pnlChart(svg){
  const w=Math.max(2,Math.min(28,bw*.36));
  const lbl=m=>new Date(m+'-01T00:00:00').toLocaleDateString('en-AU',{month:'short',year:'2-digit'});
  const every=Math.ceil(d.length/(W<520?5:12));
+ d.forEach((x,i)=>{if(x.m===pMonth)g+=`<rect x="${pl+bw*i}" y="${pt}" width="${bw}" height="${H-pt-pb}" fill="currentColor" opacity=".08"/>`});
  d.forEach((x,i)=>{const tt=`${lbl(x.m)}: revenue ${money(x.r)}, costs ${money(x.c)}, profit ${money(x.p)}, cumulative ${money(x.cum)}`;
   if(x.r)g+=`<rect x="${X(i)-w-1}" y="${Y(x.r)}" width="${w}" height="${Math.max(1,Y(0)-Y(x.r))}" rx="2" fill="${C('--good')}"><title>${tt}</title></rect>`;
   if(x.c)g+=`<rect x="${X(i)+1}" y="${Y(0)}" width="${w}" height="${Math.max(1,Y(-x.c)-Y(0))}" rx="2" fill="${C('--acc')}"><title>${tt}</title></rect>`;
   if(i%every===0||i===d.length-1)g+=`<text x="${X(i)}" y="${H-8}" text-anchor="middle" font-size="12" fill="currentColor" opacity=".65">${lbl(x.m)}</text>`});
  g+=`<polyline fill="none" stroke="${C('--teal')}" stroke-width="2.5" points="${d.map((x,i)=>X(i)+','+Y(x.cum)).join(' ')}"/>`+d.map((x,i)=>`<circle cx="${X(i)}" cy="${Y(x.cum)}" r="3.5" fill="${C('--teal')}"><title>${lbl(x.m)}: cumulative profit ${money(x.cum)}</title></circle>`).join('');
+ g+=d.map((x,i)=>`<rect data-pmonth="${x.m}" x="${pl+bw*i}" y="${pt}" width="${bw}" height="${H-pt-pb}" fill="transparent" style="cursor:pointer"><title>${lbl(x.m)}: revenue ${money(x.r)}, costs ${money(x.c)}, profit ${money(x.p)}. Click to see what's in it.</title></rect>`).join('');
  svg.style.color=C('--ink');svg.innerHTML=g}
 function vMoney(){
  const f=x=>!mFilter||(mFilter==='_'?!x.trackId:x.trackId===mFilter);
@@ -502,7 +506,15 @@ function vMoney(){
  ${(()=>{const d=pnlSeries();if(!d.length)return'';const last=d[d.length-1];return`<section class="band"><div class="wrap"><h2>Costs, revenue and profit over time</h2>
  <div class="fig"><svg id="pchart" role="img" aria-label="Monthly revenue and costs with cumulative profit"></svg></div>
  <div class="legend"><span><i style="background:var(--good)"></i>Revenue earned that month</span><span><i style="background:var(--acc)"></i>Costs paid that month</span><span><i style="background:var(--teal);height:3px;vertical-align:3px"></i>Cumulative profit (${money(last.cum)} to ${new Date(last.m+'-01T00:00:00').toLocaleDateString('en-AU',{month:'short',year:'numeric'})})</span></div>
- <details style="margin-top:12px"><summary class="small" style="cursor:pointer">Show the monthly figures</summary><div class="scroll"><table><thead><tr><th>Month</th><th class="num">Revenue</th><th class="num">Costs</th><th class="num">Profit</th><th class="num">Cumulative</th></tr></thead><tbody>${d.slice().reverse().map(x=>`<tr><td>${new Date(x.m+'-01T00:00:00').toLocaleDateString('en-AU',{month:'short',year:'numeric'})}</td><td class="num">${money(x.r)}</td><td class="num">${money(x.c)}</td><td class="num ${x.p<0?'neg':'pos'}">${money(x.p)}</td><td class="num ${x.cum<0?'neg':'pos'}">${money(x.cum)}</td></tr>`).join('')}</tbody></table></div></details>
+ ${(()=>{const x=pMonth&&d.find(y=>y.m===pMonth);if(!x)return`<p class="small" style="margin-top:8px">Click a month in the chart (or in the monthly figures) to see what's in it.</p>`;
+  const f=y=>!mFilter||(mFilter==='_'?!y.trackId:y.trackId===mFilter);
+  const cc=S.costs.filter(f).filter(c=>c.status!=='committed'&&(c.date||'').slice(0,7)===x.m).sort((a,b)=>toAUD(b.amount,b.currency)-toAUD(a.amount,a.currency));
+  const rr=earnRev(S.revenue.filter(f)).filter(r=>(r.date||'').slice(0,7)===x.m).sort((a,b)=>toAUD(b.amount,b.currency)-toAUD(a.amount,a.currency));
+  const row=y=>`<tr><td>${y.trackId?`<a href="#track-${esc(y.trackId)}">${esc(tname(y.trackId))}</a>`:'Catalogue-wide'}</td><td>${esc(y.category||y.source||'')}</td><td>${esc(y.description||'')}</td><td class="num">${raw(y.amount,y.currency)}</td><td class="num">${money(toAUD(y.amount,y.currency))}</td></tr>`;
+  const tbl=(l,tot)=>l.length?`<div class="scroll"><table><thead><tr><th>Track</th><th>Type</th><th>Description</th><th class="num">Amount</th><th class="num">${cur}</th></tr></thead><tbody>${l.map(row).join('')}<tr class="tot"><td>Total</td><td></td><td></td><td></td><td class="num">${money(tot)}</td></tr></tbody></table></div>`:'<p class="empty">None.</p>';
+  return`<div class="note" style="margin-top:14px"><div class="head"><h3 style="margin:0">${new Date(x.m+'-01T00:00:00').toLocaleDateString('en-AU',{month:'long',year:'numeric'})}: profit <span class="${x.p<0?'neg':'pos'}">${money(x.p)}</span></h3><button class="sm" data-act="pm-close">Close</button></div>
+  <h4>Costs ${money(x.c)}</h4>${tbl(cc,x.c)}<h4 style="margin-top:14px">Revenue ${money(x.r)}</h4>${tbl(rr,x.r)}</div>`})()}
+ <details id="pmDetails" ${pdOpen?"open":""} style="margin-top:12px"><summary class="small" style="cursor:pointer">Show the monthly figures</summary><div class="scroll"><table><thead><tr><th>Month</th><th class="num">Revenue</th><th class="num">Costs</th><th class="num">Profit</th><th class="num">Cumulative</th></tr></thead><tbody>${d.slice().reverse().map(x=>`<tr><td><a href="#money" data-pmonth="${x.m}">${new Date(x.m+'-01T00:00:00').toLocaleDateString('en-AU',{month:'short',year:'numeric'})}</a></td><td class="num">${money(x.r)}</td><td class="num">${money(x.c)}</td><td class="num ${x.p<0?'neg':'pos'}">${money(x.p)}</td><td class="num ${x.cum<0?'neg':'pos'}">${money(x.cum)}</td></tr>`).join('')}</tbody></table></div></details>
  <p class="small">Revenue is what was earned in each month: DistroKid earnings by sale month (DistroKid reports about two months behind, so recent months are low) plus other income; withdrawals are cash transfers and aren't counted. Costs are paid costs by date; committed costs aren't included. This is actuals only, so it runs below the Overview's profit to date, which also estimates streams DistroKid hasn't paid for yet. Follows the track filter above.</p></div></section>`})()}
  <section class="band"><div class="wrap"><div class="head"><h2>Costs</h2>${E?'<button class="pri" data-act="cost-new">Add cost</button>':''}</div>${ledger(cs,'cost',true)}</div></section>
  <section class="band"><div class="wrap"><div class="head"><h2>Revenue</h2><div class="acts" style="margin:0">${E?'<button class="pri" data-act="dk-pick">Import DistroKid report</button><button data-act="rev-new">Add revenue</button>':''}</div></div>
@@ -625,6 +637,7 @@ const SF=[{k:'date',l:'Date',t:'date',d:today(),req:1},{k:'streams',l:'Lifetime 
 const withTracks=F=>F.map(f=>f.o===null?{...f,o:trackOpts()}:f);
 
 const ACT={
+ 'pm-close':()=>{pMonth='';render()},
  'track-new':()=>openForm('Add track',TF,{},async v=>{let id=slug(v.title);if(S.tracks.some(t=>t.id===id))id+='-'+Date.now().toString(36);await put('tracks',id,v);location.hash='track-'+id}),
  'track-edit':b=>{const t=S.tracks.find(t=>t.id===b.dataset.id);openForm('Edit track',TF,t,v=>put('tracks',t.id,{...t,...v}),async()=>{await del('tracks',t.id);location.hash='tracks'})},
  'lic-new':b=>openForm('Add licence',[...LF,{k:'addCost',l:'Also add the fee to costs (paid)',t:'check'}],{trackIds:b.dataset.track?[b.dataset.track]:[],currency:'USD',status:'active'},async v=>{const add=v.addCost;delete v.addCost;const id=newId('licences');await put('licences',id,v);
@@ -661,6 +674,7 @@ let fileTarget=null;
 document.addEventListener('click',e=>{
  const c=e.target.closest('[data-cur]');if(c){cur=c.dataset.cur;try{localStorage.setItem('bbcur',cur)}catch(x){}render();return}
  const lso=e.target.closest('[data-lsort]');if(lso){const k=lso.dataset.lsort;const d0=['unl','exc','fee','files','master'].includes(k)?-1:1;lSort=lSort.k!==k?{k,d:d0}:lSort.d===d0?{k,d:-d0}:{k:'',d:1};try{localStorage.setItem('bblsort',JSON.stringify(lSort))}catch(x){}render();return}
+ const pmc=e.target.closest('[data-pmonth]');if(pmc){e.preventDefault();pMonth=pMonth===pmc.dataset.pmonth?'':pmc.dataset.pmonth;render();return}
  const cso=e.target.closest('[data-csort]');if(cso){const k=cso.dataset.csort;const d0=['spent','budget','clicks','start'].includes(k)?-1:1;cSort=cSort.k!==k?{k,d:d0}:cSort.d===d0?{k,d:-d0}:{k:'',d:1};try{localStorage.setItem('bbcsort',JSON.stringify(cSort))}catch(x){}render();return}
  const ps=e.target.closest('[data-psort]');if(ps){const k=ps.dataset.psort;const d0=['title'].includes(k)?1:-1;pSort=pSort.k!==k?{k,d:d0}:pSort.d===d0?{k,d:-d0}:{k:'',d:1};try{localStorage.setItem('bbpsort',JSON.stringify(pSort))}catch(x){}render();return}
  const so=e.target.closest('[data-tsort]');if(so){const k=so.dataset.tsort;const d0=['streams','lifetime','licences','release'].includes(k)?-1:1;tSort=tSort.k!==k?{k,d:d0}:tSort.d===d0?{k,d:-d0}:{k:'',d:1};try{localStorage.setItem('bbtsort',JSON.stringify(tSort))}catch(x){}render();return}
