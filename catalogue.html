@@ -373,6 +373,11 @@ function vMarketing(){
   <tr><td>Cumulative</td>${sc.dayCurve.map((v,i)=>`<td class="num">${Math.round(sc.dayCurve.slice(0,i+1).reduce((a,b)=>a+b,0))}%</td>`).join('')}</tr>
   ${sc.curveBudget?`<tr><td>On A$${N(sc.curveBudget)}</td>${sc.dayCurve.map(v=>`<td class="num">A$${N(sc.curveBudget*v/100)}</td>`).join('')}</tr>`:''}</tbody></table></div>`:''}
   ${sc.source?`<p class="small">${esc(sc.source)}</p>`:''}</div></section>`:'';
+ const tiers=(sc&&sc.tiers)||[];
+ const lvl=eur=>{const rows=(sc&&sc.rows)||[];if(!rows.length)return null;let best=rows[0];for(const r of rows)if(Math.abs(+r.budgetEUR-eur)<Math.abs(+best.budgetEUR-eur))best=r;return best};
+ const tierSec=tiers.length?`<section class="band"><div class="wrap"><h2>Campaign tiers</h2><div class="kpis">${tiers.map(t=>{const aud=t.eur*R().eurAud,lv=lvl(t.eur);
+  return`<div class="kpi"><b>€${N(t.eur)}</b><span><strong>${esc(t.name)}</strong><br>A$${N(aud)} · US$${N(aud/R().usdAud)}${lv?`<br>Framework: ${lv.week?'week '+lv.week:'base'} level, CPC target A$${(+lv.cpcAUD).toFixed(2)} (€${(+lv.cpcEUR).toFixed(2)})<br>≈ ${N(t.eur/(+lv.cpcEUR))} link clicks at target`:''}${t.note?'<br>'+esc(t.note):''}</span></div>`}).join('')}</div>
+  <p class="small">AUD and USD at the rates on the Rates &amp; data tab. Framework level is the week whose budget is closest to the tier; the base campaign sits below the framework's €2,700 base, so it uses the base CPC target.</p></div></section>`:'';
  return`<section class="band"><div class="wrap"><h1>Digital marketing</h1>
  <p class="sub">Intellijend (Meta) campaigns. CPC = spend ÷ link clicks, in your chosen currency. "Framework" shows the furthest week of the scaling framework whose CPC target the campaign meets.</p>
  <div class="kpis"><div class="kpi"><b>${money(spent)}</b><span>Spent across ${cs.length} campaigns</span></div>
@@ -385,6 +390,7 @@ function vMarketing(){
  ${S.campaigns.some(c=>c.asOf)?`<p class="small">Figures as of ${D(S.campaigns.map(c=>c.asOf||'').sort().pop())}, from Intellijend screenshots.</p>`:''}</div></section>
  <section class="band"><div class="wrap"><h2>By track</h2><div class="scroll"><table><thead><tr><th>Track</th><th class="num">Campaigns</th><th class="num">Spent</th><th class="num">Link clicks</th><th class="num">CPC</th><th class="num">Ad spend per 1K Spotify streams to date</th><th class="num">Meta ads in costs ledger</th><th class="num">Difference</th></tr></thead><tbody>${tTable}</tbody></table></div>
  <p class="small">"Meta ads in costs ledger" is what the P&amp;L currently counts (from the Google Sheet). A difference means the ledger and Intellijend disagree; campaign figures don't change the P&amp;L on their own.</p></div></section>
+ ${tierSec}
  ${fw}`}
 
 function vLicences(){
