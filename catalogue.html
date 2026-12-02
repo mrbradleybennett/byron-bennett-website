@@ -63,7 +63,7 @@ td a{font-weight:600;text-decoration:none}
 .mark{text-align:center}.yes{color:var(--good);font-weight:700;font-size:18px}.no{color:var(--bad);font-weight:700;font-size:18px}
 .sortbtn{all:unset;cursor:pointer;font:inherit;color:inherit;white-space:nowrap}.sortbtn:hover{color:var(--ink)}.sortbtn:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--panel);color:var(--mut);white-space:nowrap;margin:2px 4px 2px 0}
-.subnav{display:flex;gap:4px;margin:4px 0 14px;border-bottom:1px solid var(--line)}.subnav a{padding:8px 14px;text-decoration:none;color:var(--mut);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}.subnav a.on{color:var(--ink);border-bottom-color:var(--ink)}
+.subnav{display:inline-flex;gap:4px;margin:6px 0 20px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px}.subnav a{padding:10px 22px;text-decoration:none;color:var(--mut);font-weight:600;font-size:16px;border-radius:9px}.subnav a:hover{color:var(--ink);background:light-dark(#ebe8e3,#22272b)}.subnav a.on{background:var(--acc);color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .scen{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}.scen>.small:first-child{min-width:190px;font-weight:600;color:var(--ink)}
 .tierline td{font-weight:600;font-size:13px;padding:6px 10px;border-top:3px solid currentColor}
 .band1 td{background:light-dark(#fbf1d9,#2e2512)}
@@ -105,7 +105,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 <header><div class="bar">
 <div class="brand"><i></i>Byron Bennett · Catalogue</div>
 <nav id="nav">
-<a href="#overview">Overview</a><a href="#tracks">Tracks</a><a href="#licences">Licences</a><a href="#marketing">Marketing</a><a href="#money">Costs &amp; revenue</a><a href="#rates">Rates &amp; data</a>
+<a href="#overview">Overview</a><a href="#tracks">Tracks</a><a href="#licences">Licences</a><a href="#marketing">Marketing</a><a href="#money">Financial</a><a href="#rates">Rates &amp; data</a>
 </nav>
 <div class="seg" id="curSeg" aria-label="Currency"><button data-cur="AUD">AUD</button><button data-cur="USD">USD</button><button data-cur="EUR">EUR</button></div>
 <span class="small" id="who"></span><button class="sm" id="outBtn" hidden>Sign out</button>
@@ -590,7 +590,7 @@ function actualNet(all){const f=x=>all||!mFilter||(mFilter==='_'?!x.trackId:x.tr
 function netPos(){const A=actualNet(false);const actual=A.actual;if(mFilter)return{actual,est:0,total:actual,months:'',offChart:A.offChart};
  const F=forecastData();const est=F?F.unpaid:0;return{actual,est,total:actual+est,months:F?F.estM.map(x=>mlbl(x.m)).join(', '):'',offChart:A.offChart}}
 function vForecast(){const F=forecastData();
- const head=`<section class="band"><div class="wrap"><div class="head"><h1>Costs &amp; revenue</h1></div>${moneySub(true)}`;
+ const head=`<section class="band"><div class="wrap"><div class="head"><h1>Financial</h1></div>${moneySub(true)}`;
  if(!F)return head+`<p class="empty">Forecasts need DistroKid or monthly stream data.</p></div></section>`;
  const E=S.canEdit,lastH=F.h.filter(x=>x.st!=null).slice(-1)[0];
  const tot=k=>F.rows.reduce((a,x)=>a+x[k],0),endCum=F.rows[F.rows.length-1].cum;
@@ -635,7 +635,7 @@ function vMoney(){
  const f=x=>!mFilter||(mFilter==='_'?!x.trackId:x.trackId===mFilter);
  const cs=S.costs.filter(f).sort((a,b)=>(b.date||'').localeCompare(a.date||'')),rv=S.revenue.filter(f).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
  const E=S.canEdit;
- return`<section class="band"><div class="wrap"><div class="head"><h1>Costs &amp; revenue</h1>
+ return`<section class="band"><div class="wrap"><div class="head"><h1>Financial</h1>
  <label style="min-width:220px">Show<select id="mFilter"><option value="">All tracks</option><option value="_" ${mFilter==='_'?'selected':''}>Catalogue-wide only</option>${[...S.tracks].sort(byRel).map(t=>`<option value="${esc(t.id)}" ${mFilter===t.id?'selected':''}>${esc(t.title)}</option>`).join('')}</select></label></div>${moneySub(false)}
  <div class="kpis"><div class="kpi"><b>${money(sumAUD(cs.filter(c=>c.status!=='committed')))}</b><span>Costs paid</span></div><div class="kpi"><b>${money(sumAUD(cs.filter(c=>c.status==='committed')))}</b><span>Costs committed</span></div><div class="kpi"><b>${money(sumAUD(earnRev(rv)))}</b><span>Revenue received</span></div>${(()=>{const NP=netPos();return`<div class="kpi"><b class="${NP.total<0?'neg':'pos'}">${money(NP.total)}</b><span>Net position${mFilter?' (this filter, actuals only)':''}<br>${money(NP.actual)} actual${NP.est?` + ${money(NP.est)} earned, not yet reported by DistroKid (${NP.months})`:''}${NP.offChart?`<br><span class="small">Includes ${money(NP.offChart)} of paid costs with no date (or a future date), which the chart can't place.</span>`:''}</span></div>`})()}</div></div></section>
  ${(()=>{const d=pnlSeries();if(!d.length)return'';const last=d[d.length-1];return`<section class="band"><div class="wrap"><h2>Costs, revenue and profit over time</h2>
