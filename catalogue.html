@@ -145,7 +145,7 @@ let cur='AUD';try{cur=localStorage.getItem('bbcur')||'AUD'}catch(e){}
 const COSTCAT=['Beat licence','Production','Mixing & mastering','Artwork','Video','Ads & marketing','Distribution','Studio & equipment','Industry & networking','Software & subscriptions','Merch','Legal','Travel','LA living & travel','Bank & FX fees','Other'];
 /* cost scope toggles (Financial › Actuals): LA living & travel, and experiment-era history */
 let CSCOPE={living:true,era:true};try{CSCOPE={...CSCOPE,...JSON.parse(localStorage.getItem('bbcscope')||'{}')}}catch(e){}
-const costOK=c=>(CSCOPE.living||c.category!=='LA living & travel')&&(CSCOPE.era||c.era!=='experiment');
+const costOK=c=>c.status!=='superseded'&&(CSCOPE.living||c.category!=='LA living & travel')&&(CSCOPE.era||c.era!=='experiment');
 const CST=()=>S.costs.filter(costOK);
 const REVSRC=['DistroKid (streaming)','DistroKid withdrawal','APRA AMCOS','Sync','Live','Merch','Other'];
 const today=()=>new Date().toISOString().slice(0,10);
@@ -183,7 +183,7 @@ const earnRev=a=>a.filter(r=>r.source!=='DistroKid withdrawal');
 const tname=id=>{const t=S.tracks.find(t=>t.id===id);return t?t.title:id?id:'Catalogue-wide'};
 const byRel=(a,b)=>(b.release||'').localeCompare(a.release||'');
 function roll(t){const s=latest(t.id),f=fc(t,s),rt=rateFor(t),ps=rt.usd/1e6*R().usdAud;
- const cs=S.costs.filter(c=>c.trackId===t.id);const paid=sumAUD(cs.filter(c=>c.status!=='committed')),com=sumAUD(cs.filter(c=>c.status==='committed'));
+ const cs=CST().filter(c=>c.trackId===t.id);const paid=sumAUD(cs.filter(c=>c.status!=='committed')),com=sumAUD(cs.filter(c=>c.status==='committed'));
  const mine=S.revenue.filter(r=>r.trackId===t.id);const rev=sumAUD(earnRev(mine));
  const dk=mine.filter(r=>r.saleMonth),actual=sumAUD(dk),other=sumAUD(earnRev(mine.filter(r=>!r.saleMonth)));
  const streams=s?+s.streams||0:0;let unrep=streams,lastM='';
@@ -294,7 +294,7 @@ function vTracks(){
 
 function vTrack(id){
  const t=S.tracks.find(t=>t.id===id);if(!t)return`<section class="band"><div class="wrap"><h1>Track not found</h1><p><a href="#tracks">Back to tracks</a></p></div></section>`;
- const r=roll(t),sn=snapsOf(id).reverse(),ls=licOf(id),cs=S.costs.filter(c=>c.trackId===id).sort((a,b)=>(b.date||'').localeCompare(a.date||'')),rv=S.revenue.filter(x=>x.trackId===id).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+ const r=roll(t),sn=snapsOf(id).reverse(),ls=licOf(id),cs=CST().filter(c=>c.trackId===id).sort((a,b)=>(b.date||'').localeCompare(a.date||'')),rv=S.revenue.filter(x=>x.trackId===id).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
  const E=S.canEdit,h=HL(t);
  const lic=ls.map(l=>{const fs=S.files.filter(f=>f.licenceId===l.id);return`<div class="card"><div class="head" style="margin:0"><h3>${esc(l.type||'Licence')}</h3><span class="tag ${l.status==='pending'?'warn':l.status==='superseded'?'':licTone(l,t,r)}">${esc(l.status||'')}</span></div>
  <dl>${l.beat?`<dt>Beat</dt><dd>${esc(l.beat)}</dd>`:''}<dt>Licensor</dt><dd>${esc(l.producer||'—')}${l.contact?'<br><span class="small">'+esc(l.contact)+'</span>':''}</dd><dt>Date</dt><dd>${D(l.date)}</dd><dt>Fee</dt><dd>${l.fee!==''&&l.fee!==undefined?raw(l.fee,l.currency):'Not recorded'}</dd>
@@ -378,7 +378,7 @@ function vMarketing(){
  const withC=cs.filter(c=>+c.clicks>20),best=withC.slice().sort((a,b)=>cpcOf(a)-cpcOf(b))[0];
  const byT={};for(const c of S.campaigns){const k=c.trackId||'';(byT[k]=byT[k]||[]).push(c)}
  const tRows=Object.entries(byT).map(([id,l])=>{const sp=l.reduce((a,c)=>a+cAUD(c),0),cl=l.reduce((a,c)=>a+(+c.clicks||0),0);
-   const t=S.tracks.find(x=>x.id===id),ledg=sumAUD(S.costs.filter(c=>c.trackId===id&&(/meta|facebk|facebook/i.test(c.description||'')||/Meta ad charge/.test(c.note||''))));const r=t?roll(t):null;
+   const t=S.tracks.find(x=>x.id===id),ledg=sumAUD(S.costs.filter(c=>c.trackId===id&&c.status!=='superseded'&&(/meta|facebk|facebook/i.test(c.description||'')||/Meta ad charge/.test(c.note||''))));const r=t?roll(t):null;
    return{id,t,sp,cl,cpc:cl?sp/cl:0,ledg,streams:r?r.streams:0,n:l.length}}).sort((a,b)=>b.sp-a.sp);
  const tTable=tRows.map(x=>`<tr><td>${x.t?`<a href="#track-${esc(x.id)}">${esc(x.t.title)}</a>`:'—'}</td><td class="num">${x.n}</td><td class="num">${money(x.sp)}</td><td class="num">${N(x.cl)}</td><td class="num"><b>${x.cpc?cents(x.cpc):'—'}</b></td><td class="num">${x.streams&&x.sp?cents(x.sp/x.streams*1000):'—'}</td><td class="num">${x.ledg?money(x.ledg):'—'}</td><td class="num ${Math.abs(x.sp-x.ledg)>50?'neg':''}">${x.ledg?money(x.sp-x.ledg):'—'}</td></tr>`).join('');
  const tiers=((sc&&sc.tiers)||[]).map(t=>/^base/i.test(t.name)&&FWR.length?{...t,eur:+FWR[0].budgetEUR}:t); /* the base campaign tier is the framework's base budget */
