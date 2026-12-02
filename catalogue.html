@@ -479,6 +479,7 @@ function pnlSeries(){const f=x=>!mFilter||(mFilter==='_'?!x.trackId:x.trackId===
 function relMarks(ms,x0,bw,top,bot,C){const rel=S.tracks.filter(t=>t.release&&['released','upcoming'].includes(t.status)&&ms.includes(t.release.slice(0,7))).sort((a,b)=>a.release.localeCompare(b.release));
  return rel.map(t=>{const m=t.release.slice(0,7),i=ms.indexOf(m),x=x0+bw*(i+(+t.release.slice(8,10)-1)/dim(m)),up=t.status==='upcoming',c=up?C('--teal'):C('--mut');
   return`<g><line x1="${x}" x2="${x}" y1="${top}" y2="${bot}" stroke="${c}" stroke-width="1.2" ${up?'stroke-dasharray="4 4"':''} opacity=".8"/><text transform="translate(${x+4},${top+4}) rotate(90)" font-size="11" fill="${c}">${esc(t.title)}</text><title>${esc(t.title)}: ${up?'planned for':'released'} ${D(t.release)}</title></g>`}).join('')}
+function pnlAll(){const k=mFilter;mFilter='';const d=pnlSeries();mFilter=k;return d}
 function pnlChart(svg){
  const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;const d=pnlSeries();if(!d.length){svg.innerHTML='';return}
  const cv=v=>cur==='USD'?v/R().usdAud:cur==='EUR'?v/R().eurAud:v;
@@ -515,7 +516,15 @@ function histSeries(){const dk=S.revenue.filter(r=>r.saleMonth);const ms=new Set
   const rev=sp>0?rs.reduce((a,r)=>a+toAUD(r.amount,r.currency),0):null;out.push({m,st,src,rev,part:sp>0?0:rs.reduce((a,r)=>a+toAUD(r.amount,r.currency),0)})}
  let pS=null,pR=null;for(const x of out){if(x.st!=null){if(pS){const gap=monthsBetween(pS.m,x.m).length-1;x.gS=Math.pow(x.st/pS.st,1/gap)-1;x.gapS=gap}pS=x}
   if(x.rev!=null){if(pR&&pR.rev>0){const gap=monthsBetween(pR.m,x.m).length-1;x.gR=Math.pow(x.rev/pR.rev,1/gap)-1;x.gapR=gap}pR=x}}
- while(out.length&&out[0].st==null&&out[0].rev==null)out.shift();return out}
+ while(out.length&&out[0].st==null&&out[0].rev==null)out.shift();
+ /* estimates for months DistroKid hasn't fully reported: streams interpolated between known months, revenue = streams × the rate of the last 3 fully reported months */
+ const full=out.filter(x=>x.rev!=null&&x.st),r3=full.slice(-3),rate=r3.reduce((a,x)=>a+x.rev,0)/(r3.reduce((a,x)=>a+x.st,0)||1);
+ const lastFull=full.length?full[full.length-1].m:'';
+ out.forEach((x,i)=>{if(x.st==null){const a=out.slice(0,i).reverse().find(y=>y.st!=null),b=out.slice(i+1).find(y=>y.st!=null);
+   if(a&&b){const ga=monthsBetween(a.m,x.m).length-1,gb=monthsBetween(a.m,b.m).length-1;x.estSt=a.st*Math.pow(b.st/a.st,ga/gb);x.src='estimated (between '+mlbl(a.m)+' and '+mlbl(b.m)+')'}}
+  if(x.rev==null&&x.m>lastFull&&(x.st!=null||x.estSt!=null))x.estRev=(x.st!=null?x.st:x.estSt)*rate});
+ let pE=null;for(const x of out){const v=x.rev!=null?x.rev:x.estRev;if(v!=null){if(pE&&x.rev==null){const gap=monthsBetween(pE.m,x.m).length-1;x.gRe=Math.pow(v/pE.v,1/gap)-1}pE={m:x.m,v}}}
+ return out}
 const cmgr=(pts,key,n)=>{const a=pts.filter(x=>x[key]!=null&&x[key]>0);if(a.length<2)return 0;const b=a.slice(-(n+1));const gap=monthsBetween(b[0].m,b[b.length-1].m).length-1;return gap?Math.pow(b[b.length-1][key]/b[0][key],1/gap)-1:0};
 const pct=v=>v==null||!isFinite(v)?'—':(v>=0?'+':'−')+Math.abs(v*100).toLocaleString('en-AU',{maximumFractionDigits:Math.abs(v)<.1?1:0})+'%';
 function forecastData(){const h=histSeries();const sPts=h.filter(x=>x.st!=null),rPts=h.filter(x=>x.rev!=null);if(!sPts.length)return null;
@@ -524,16 +533,17 @@ function forecastData(){const h=histSeries();const sPts=h.filter(x=>x.st!=null),
  const S0=last.st,R0=S0*rate;const start=new Date(last.m+'-01T00:00:00Z');start.setUTCMonth(start.getUTCMonth()+1);
  const ms=[];let d=start;for(let i=0;i<FC.months;i++){ms.push(ym(d));d.setUTCMonth(d.getUTCMonth()+1)}
  const up=S.tracks.filter(t=>t.status==='upcoming'&&t.release);
- const pnl=pnlSeries();const cashNow=pnl.length?pnl[pnl.length-1].cum:0;const unpaid=S.tracks.filter(t=>t.status!=='unreleased').map(roll).reduce((a,r)=>a+r.estPart,0);
+ const pnl=pnlAll();const cashNow=pnl.length?pnl[pnl.length-1].cum:0;const estM=h.filter(x=>x.estRev!=null);const unpaid=estM.reduce((a,x)=>a+Math.max(0,x.estRev-(x.part||0)),0);
  let cum=cashNow+unpaid;
  const rows=ms.map((m,i)=>{const k=i+1,st=S0*Math.pow(1+gS,k),rev=R0*Math.pow(1+gR,k);
   const rel=up.filter(t=>t.release.slice(0,7)===m);
   const com=S.costs.filter(c=>c.status==='committed'&&(c.date?c.date.slice(0,7)===m:rel.some(t=>t.id===c.trackId))).reduce((a,c)=>a+toAUD(c.amount,c.currency),0);
-  const cost=com+rel.length*(+FC.mkt||0)+(+FC.oh||0);cum+=rev-cost;return{m,st,rev,cost,com,rel,p:rev-cost,cum,gS,gR}});
- return{h,rows,gS,gR,dS,dR,rate,S0,R0,last,cashNow,unpaid,w:{3:[cmgr(h,'st',3),cmgr(h,'rev',3)],6:[cmgr(h,'st',6),cmgr(h,'rev',6)],12:[cmgr(h,'st',12),cmgr(h,'rev',12)]}}}
+  const own=rel.filter(t=>S.costs.some(c=>c.trackId===t.id&&c.status==='committed'&&/ads|marketing/i.test(c.category||''))),mk=(rel.length-own.length)*(+FC.mkt||0);
+  const cost=com+mk+(+FC.oh||0);cum+=rev-cost;return{m,st,rev,cost,com,mk,oh:+FC.oh||0,own,rel,p:rev-cost,cum,gS,gR}});
+ return{h,rows,gS,gR,dS,dR,rate,S0,R0,last,cashNow,unpaid,estM,pnl,w:{3:[cmgr(h,'st',3),cmgr(h,'rev',3)],6:[cmgr(h,'st',6),cmgr(h,'rev',6)],12:[cmgr(h,'st',12),cmgr(h,'rev',12)]}}}
 function fcChart(svg){const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;const F=forecastData();if(!F)return;
- const hist=F.h.filter(x=>x.st!=null).slice(-12).map(x=>({m:x.m,v:x.st,f:false})),pts=[...hist,...F.rows.map(x=>({m:x.m,v:x.st,f:true}))];
- const revH=F.h.filter(x=>x.rev!=null).slice(-12).map(x=>({m:x.m,v:x.rev,f:false})),revP=[...revH,...F.rows.map(x=>({m:x.m,v:x.rev,f:true}))];
+ const hist=F.h.filter(x=>x.st!=null||x.estSt!=null).slice(-12).map(x=>({m:x.m,v:x.st!=null?x.st:x.estSt,f:false,e:x.st==null})),pts=[...hist,...F.rows.map(x=>({m:x.m,v:x.st,f:true}))];
+ const revH=F.h.filter(x=>x.rev!=null||x.estRev!=null).slice(-12).map(x=>({m:x.m,v:x.rev!=null?x.rev:x.estRev,f:false,e:x.rev==null})),revP=[...revH,...F.rows.map(x=>({m:x.m,v:x.rev,f:true}))];
  const ms0=[...new Set([...pts,...revP].map(p=>p.m))].sort(),ms=monthsBetween(ms0[0],ms0[ms0.length-1]);const pl=W<520?50:66,pr=W<520?50:66,pt=14,pb=30;
  const smax=Math.max(...pts.map(p=>p.v))*1.1||1,rmax=Math.max(...revP.map(p=>p.v))*1.1||1;
  const X=m=>pl+(ms.indexOf(m)+.5)*(W-pl-pr)/ms.length,YS=v=>pt+(1-v/smax)*(H-pt-pb),YR=v=>pt+(1-v/rmax)*(H-pt-pb);
@@ -542,16 +552,42 @@ function fcChart(svg){const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)retur
  const fx=X(F.rows[0].m)-(W-pl-pr)/ms.length/2;g+=`<rect x="${fx}" y="${pt}" width="${W-pr-fx}" height="${H-pt-pb}" fill="currentColor" opacity=".05"/><text x="${fx+6}" y="${pt+14}" font-size="12" fill="currentColor" opacity=".6">Forecast</text>`;
  const every=Math.ceil(ms.length/(W<520?5:12));ms.forEach((m,i)=>{if(i%every===0||i===ms.length-1)g+=`<text x="${X(m)}" y="${H-8}" text-anchor="middle" font-size="12" fill="currentColor" opacity=".65">${mlbl(m)}</text>`});
  const line=(arr,Y,c)=>{const a=arr.filter(p=>!p.f),b=[a[a.length-1],...arr.filter(p=>p.f)].filter(Boolean);
-  return`<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${a.map(p=>X(p.m)+','+Y(p.v)).join(' ')}"/><polyline fill="none" stroke="${c}" stroke-width="2.5" stroke-dasharray="6 5" points="${b.map(p=>X(p.m)+','+Y(p.v)).join(' ')}"/>`+arr.map(p=>`<circle cx="${X(p.m)}" cy="${Y(p.v)}" r="3" fill="${c}"><title>${mlbl(p.m,1)}${p.f?' (forecast)':''}: ${Y===YS?N(p.v)+' streams':money(p.v)}</title></circle>`).join('')};
+  return`<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${a.map(p=>X(p.m)+','+Y(p.v)).join(' ')}"/><polyline fill="none" stroke="${c}" stroke-width="2.5" stroke-dasharray="6 5" points="${b.map(p=>X(p.m)+','+Y(p.v)).join(' ')}"/>`+arr.map(p=>`<circle cx="${X(p.m)}" cy="${Y(p.v)}" r="${p.e?4:3}" fill="${p.e?'var(--bg)':c}" stroke="${c}" stroke-width="${p.e?2:0}"><title>${mlbl(p.m,1)}${p.f?' (forecast)':p.e?' (estimated)':''}: ${Y===YS?N(p.v)+' streams':money(p.v)}</title></circle>`).join('')};
  g+=relMarks(ms,pl,(W-pl-pr)/ms.length,pt,H-pb,C);
  g+=line(pts,YS,C('--acc'))+line(revP,YR,C('--good'));svg.style.color=C('--ink');svg.innerHTML=g}
+function fpChart(svg){const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;const F=forecastData();if(!F)return;
+ const act=F.pnl.map(x=>({m:x.m,r:x.r,c:x.c,cum:x.cum,f:false}));
+ const startM=F.rows[0].m;const gapEst=F.estM.filter(x=>!act.some(a=>a.m===x.m)||true);
+ /* estimated unreported earnings sit in the months they belong to, on top of what's reported */
+ let cum=act.length?act[act.length-1].cum:0;const actM=act.map(a=>a.m);
+ for(const x of F.estM){const add=Math.max(0,x.estRev-(x.part||0));const a=act.find(y=>y.m===x.m);if(a){a.re=add}else{act.push({m:x.m,r:0,c:0,re:add,cum:0,f:false})}}
+ act.sort((a,b)=>a.m.localeCompare(b.m));let run=0;for(const a of act){run+=a.r+(a.re||0)-a.c;a.cum=run}
+ const d=[...act.filter(a=>a.m<startM),...F.rows.map(x=>({m:x.m,r:x.rev,c:x.cost,cum:x.cum,f:true}))];
+ const pl=W<520?54:74,pr=16,pt=14,pb=30;
+ const hi=Math.max(0,...d.map(x=>Math.max(x.r+(x.re||0),x.cum))),lo=Math.min(0,...d.map(x=>Math.min(-x.c,x.cum)));const pad=(hi-lo)*.06||1,ymax=hi+pad,ymin=lo-pad;
+ const ms=d.map(x=>x.m),bw=(W-pl-pr)/d.length,X=i=>pl+bw*i+bw/2,Y=v=>pt+(ymax-v)/(ymax-ymin)*(H-pt-pb);
+ const cs=getComputedStyle(document.documentElement),C=k=>cs.getPropertyValue(k).trim();
+ let g='';const raw=(ymax-ymin)/5,mag=Math.pow(10,Math.floor(Math.log10(raw))),step=[1,2,2.5,5,10].map(k=>k*mag).find(k=>k>=raw);
+ for(let v=Math.ceil(ymin/step)*step;v<=ymax;v+=step){const yy=Y(v);g+=`<line x1="${pl}" x2="${W-pr}" y1="${yy}" y2="${yy}" stroke="currentColor" opacity=".1"/><text x="${pl-8}" y="${yy+4}" text-anchor="end" font-size="12" fill="currentColor" opacity=".65">${money(v)}</text>`}
+ const fi=d.findIndex(x=>x.f);if(fi>=0){const fx=pl+bw*fi;g+=`<rect x="${fx}" y="${pt}" width="${W-pr-fx}" height="${H-pt-pb}" fill="currentColor" opacity=".05"/><text x="${fx+6}" y="${H-pb-6}" font-size="12" fill="currentColor" opacity=".6">Forecast</text>`}
+ g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(0)}" y2="${Y(0)}" stroke="currentColor" opacity=".45"/>`;
+ const w=Math.max(2,Math.min(26,bw*.36)),every=Math.ceil(d.length/(W<520?5:12));
+ d.forEach((x,i)=>{const op=x.f?.5:1,tt=`${mlbl(x.m,1)}${x.f?' (forecast)':''}: revenue ${money(x.r+(x.re||0))}${x.re?' incl. '+money(x.re)+' estimated':''}, costs ${money(x.c)}, position ${money(x.cum)}`;
+  if(x.r)g+=`<rect x="${X(i)-w-1}" y="${Y(x.r)}" width="${w}" height="${Math.max(1,Y(0)-Y(x.r))}" rx="2" fill="${C('--good')}" opacity="${op}"><title>${tt}</title></rect>`;
+  if(x.re)g+=`<rect x="${X(i)-w-1}" y="${Y(x.r+x.re)}" width="${w}" height="${Math.max(1,Y(x.r)-Y(x.r+x.re))}" rx="2" fill="none" stroke="${C('--good')}" stroke-dasharray="3 2"><title>${tt}</title></rect>`;
+  if(x.c)g+=`<rect x="${X(i)+1}" y="${Y(0)}" width="${w}" height="${Math.max(1,Y(-x.c)-Y(0))}" rx="2" fill="${C('--acc')}" opacity="${op}"><title>${tt}</title></rect>`;
+  if(i%every===0||i===d.length-1)g+=`<text x="${X(i)}" y="${H-8}" text-anchor="middle" font-size="12" fill="currentColor" opacity=".65">${mlbl(x.m)}</text>`});
+ g+=relMarks(ms,pl,bw,pt,H-pb,C);
+ const A=d.filter(x=>!x.f),B=[A[A.length-1],...d.filter(x=>x.f)].filter(Boolean),P=x=>X(d.indexOf(x))+','+Y(x.cum);
+ g+=`<polyline fill="none" stroke="${C('--teal')}" stroke-width="2.5" points="${A.map(P).join(' ')}"/><polyline fill="none" stroke="${C('--teal')}" stroke-width="2.5" stroke-dasharray="6 5" points="${B.map(P).join(' ')}"/>`+d.map((x,i)=>`<circle cx="${X(i)}" cy="${Y(x.cum)}" r="3.5" fill="${C('--teal')}"><title>${mlbl(x.m,1)}: position ${money(x.cum)}</title></circle>`).join('');
+ svg.style.color=C('--ink');svg.innerHTML=g}
 function vForecast(){const F=forecastData();
  const head=`<section class="band"><div class="wrap"><div class="head"><h1>Costs &amp; revenue</h1></div>${moneySub(true)}`;
  if(!F)return head+`<p class="empty">Forecasts need DistroKid or monthly stream data.</p></div></section>`;
  const E=S.canEdit,lastH=F.h.filter(x=>x.st!=null).slice(-1)[0];
  const tot=k=>F.rows.reduce((a,x)=>a+x[k],0),endCum=F.rows[F.rows.length-1].cum;
- const hrows=F.h.slice().reverse().map(x=>`<tr><td>${mlbl(x.m,1)}</td><td class="num">${x.st!=null?N(x.st):'<span class="small">not reported yet</span>'}</td><td class="num ${x.gS<0?'neg':x.gS>0?'pos':''}">${pct(x.gS)}${x.gapS>1?`<br><span class="small">a month, over ${x.gapS} months</span>`:''}</td><td class="small">${esc(x.src)}</td><td class="num">${x.rev!=null?money(x.rev):x.part?`<span class="small">${money(x.part)} so far</span>`:'—'}</td><td class="num ${x.gR<0?'neg':x.gR>0?'pos':''}">${pct(x.gR)}</td></tr>`).join('');
- const frows=F.rows.map(x=>`<tr><td>${mlbl(x.m,1)}</td><td class="small">${x.rel.map(t=>esc(t.title)).join(', ')}</td><td class="num">${N(x.st)}</td><td class="num">${pct(x.gS)}</td><td class="num">${money(x.rev)}</td><td class="num">${pct(x.gR)}</td><td class="num">${money(x.cost)}</td><td class="num ${x.p<0?'neg':'pos'}">${money(x.p)}</td><td class="num ${x.cum<0?'neg':'pos'}">${money(x.cum)}</td></tr>`).join('');
+ const hrows=F.h.slice().reverse().map(x=>`<tr><td>${mlbl(x.m,1)}</td><td class="num">${x.st!=null?N(x.st):x.estSt!=null?`≈ ${N(x.estSt)}<br><span class="small">estimated</span>`:'<span class="small">not reported yet</span>'}</td><td class="num ${x.gS<0?'neg':x.gS>0?'pos':''}">${pct(x.gS)}${x.gapS>1?`<br><span class="small">a month, over ${x.gapS} months</span>`:''}</td><td class="small">${esc(x.src)}</td><td class="num">${x.rev!=null?money(x.rev):x.estRev!=null?`≈ ${money(x.estRev)}<br><span class="small">estimated${x.part?', '+money(x.part)+' reported so far':''}</span>`:x.part?`<span class="small">${money(x.part)} so far</span>`:'—'}</td><td class="num ${(x.gR??x.gRe)<0?'neg':(x.gR??x.gRe)>0?'pos':''}">${pct(x.gR!=null?x.gR:x.gRe)}${x.gR==null&&x.gRe!=null?'<br><span class="small">estimated</span>':''}</td></tr>`).join('');
+ const frows=F.rows.map(x=>`<tr><td>${mlbl(x.m,1)}</td><td class="small">${x.rel.map(t=>esc(t.title)).join(', ')}</td><td class="num">${N(x.st)}</td><td class="num">${pct(x.gS)}</td><td class="num">${money(x.rev)}</td><td class="num">${pct(x.gR)}</td><td class="num">${x.com?money(x.com):'—'}</td><td class="num">${x.mk?money(x.mk):'—'}${x.rel.length>1?`<br><span class="small">${x.rel.length-x.own.length} × ${money(+FC.mkt||0)}</span>`:''}</td><td class="num">${money(x.oh)}</td><td class="num">${money(x.cost)}</td><td class="num ${x.p<0?'neg':'pos'}">${money(x.p)}</td><td class="num ${x.cum<0?'neg':'pos'}">${money(x.cum)}</td></tr>`).join('');
  const wbtn=n=>`<button class="sm ${FC.win===n&&FC.gS==null&&FC.gR==null?'pri':''}" data-fcwin="${n}">Last ${n} months · streams ${pct(F.w[n][0])}, revenue ${pct(F.w[n][1])}</button>`;
  return head+`
  <p class="sub">A forward look for the whole catalogue: Spotify streams and revenue grow each month at the rates below (taken from history unless you change them), and costs come from upcoming releases.</p>
@@ -569,12 +605,16 @@ function vForecast(){const F=forecastData();
  <label>Other costs a month (A$)<input type="number" step="10" name="oh" value="${esc(FC.oh)}" style="width:120px"></label>
  <label>Months ahead<select name="months">${[6,12,18,24].map(n=>`<option ${FC.months===n?'selected':''}>${n}</option>`).join('')}</select></label>
  <button class="pri" type="submit">Update forecast</button></form>
- <p class="small">Starting point: ${mlbl(F.last.m,1)}, ${N(F.S0)} Spotify streams (${esc(F.last.src)}) and an estimated ${money(F.R0)} revenue at ${money(F.rate*1000,1)} per 1,000 streams (the last 3 fully reported months, all stores). Costs each month = committed costs for that month's releases + marketing per release (A$3,200 release + A$1,600 follow-up in the Marketing plan) + other costs (Intellijend US$600 a year ≈ A$72). Position starts from today's actual cash position (${money(F.cashNow)}) plus ${money(F.unpaid)} earned but not yet paid by DistroKid. Your settings are kept in this browser.</p></div></section>
+ <p class="small">Starting point: ${mlbl(F.last.m,1)}, ${N(F.S0)} Spotify streams (${esc(F.last.src)}) and an estimated ${money(F.R0)} revenue at ${money(F.rate*1000,1)} per 1,000 streams (the last 3 fully reported months, all stores). Costs each month = committed costs for that month's releases + marketing per release (A$3,200 release + A$1,600 follow-up in the Marketing plan) + other costs (Intellijend US$600 a year ≈ A$72). Position starts from the actual position on the Actuals tab (${money(F.cashNow)}) plus ${money(F.unpaid)} of estimated earnings DistroKid hasn't reported yet (${F.estM.map(x=>mlbl(x.m,1)).join(', ')||'none'}), so ${money(F.cashNow+F.unpaid)}. A month with two releases carries two lots of marketing; a release that already has its own committed marketing (such as the Loverground remix) uses that instead. Your settings are kept in this browser.</p></div></section>
  <section class="band"><div class="wrap"><h2>Streams and revenue: history and forecast</h2>
  <div class="fig" style="min-height:380px"><svg id="fchart" role="img" aria-label="Monthly Spotify streams and revenue, history and forecast"></svg></div>
- <div class="legend"><span><i style="background:var(--acc)"></i>Spotify streams a month (left axis)</span><span><i style="background:var(--good)"></i>Revenue a month (right axis)</span><span>Dashed = forecast</span><span><i style="background:var(--mut);width:2px;height:12px"></i>Released</span><span><i style="background:var(--teal);width:2px;height:12px"></i>Planned release</span></div></div></section>
- <section class="band"><div class="wrap"><h2>Forecast by month</h2><div class="scroll"><table><thead><tr><th>Month</th><th>Releases</th><th class="num">Streams</th><th class="num">Stream growth</th><th class="num">Revenue</th><th class="num">Revenue growth</th><th class="num">Costs</th><th class="num">Profit</th><th class="num">Position</th></tr></thead><tbody>${frows}
- <tr class="tot"><td>Total</td><td></td><td class="num">${N(tot('st'))}</td><td></td><td class="num">${money(tot('rev'))}</td><td></td><td class="num">${money(tot('cost'))}</td><td class="num">${money(tot('p'))}</td><td class="num">${money(endCum)}</td></tr></tbody></table></div></div></section>
+ <div class="legend"><span><i style="background:var(--acc)"></i>Spotify streams a month (left axis)</span><span><i style="background:var(--good)"></i>Revenue a month (right axis)</span><span>Dashed = forecast · hollow dot = estimated</span><span><i style="background:var(--mut);width:2px;height:12px"></i>Released</span><span><i style="background:var(--teal);width:2px;height:12px"></i>Planned release</span></div></div></section>
+ <section class="band"><div class="wrap"><h2>Profit and loss over time: actuals and forecast</h2>
+ <div class="fig" style="min-height:380px"><svg id="fpchart" role="img" aria-label="Monthly revenue and costs with running position, actuals then forecast"></svg></div>
+ <div class="legend"><span><i style="background:var(--good)"></i>Revenue</span><span><i style="background:var(--acc)"></i>Costs</span><span><i style="background:var(--teal);height:3px;vertical-align:3px"></i>Running position</span><span>Faded bars and dashed line = forecast</span><span><i style="background:var(--mut);width:2px;height:12px"></i>Released</span><span><i style="background:var(--teal);width:2px;height:12px"></i>Planned release</span></div>
+ <p class="small">Actual months come from the Actuals tab (DistroKid by sale month, paid costs). The forecast starts from the actual position plus ${money(F.unpaid)} of estimated unreported earnings, then adds forecast revenue less committed costs, marketing per release and other costs each month.</p></div></section>
+ <section class="band"><div class="wrap"><h2>Forecast by month</h2><div class="scroll"><table><thead><tr><th>Month</th><th>Releases</th><th class="num">Streams</th><th class="num">Stream growth</th><th class="num">Revenue</th><th class="num">Revenue growth</th><th class="num">Committed</th><th class="num">Marketing</th><th class="num">Other</th><th class="num">Total costs</th><th class="num">Profit</th><th class="num">Position</th></tr></thead><tbody>${frows}
+ <tr class="tot"><td>Total</td><td></td><td class="num">${N(tot('st'))}</td><td></td><td class="num">${money(tot('rev'))}</td><td></td><td class="num">${money(tot('com'))}</td><td class="num">${money(tot('mk'))}</td><td class="num">${money(tot('oh'))}</td><td class="num">${money(tot('cost'))}</td><td class="num">${money(tot('p'))}</td><td class="num">${money(endCum)}</td></tr></tbody></table></div></div></section>
  <section class="band"><div class="wrap"><h2>Historical growth by month</h2><div class="scroll"><table><thead><tr><th>Month</th><th class="num">Spotify streams</th><th class="num">Stream growth</th><th>Source</th><th class="num">Revenue</th><th class="num">Revenue growth</th></tr></thead><tbody>${hrows}</tbody></table></div>
  <p class="small">Revenue is DistroKid earnings across all stores, counted only for months where DistroKid has reported Spotify (later months are partial). DistroKid's Spotify play counts run 10–25% above Spotify for Artists for the same period, so growth from a DistroKid month to a Spotify for Artists month is understated. Early growth is huge because the catalogue went from a few thousand streams to over a million a month in mid-2026; the 3-month window avoids that.</p></div></section>`}
 
@@ -649,7 +689,7 @@ function draw(){
  for(const a of document.querySelectorAll('#nav a')){const k=a.getAttribute('href').slice(1);a.classList.toggle('on',k===h||(k==='marketing'&&h==='marketing-scaling')||(k==='money'&&h==='money-forecast')||(k==='tracks'&&h.startsWith('track-'))||(k==='overview'&&!['tracks','licences','marketing','marketing-scaling','money','money-forecast','rates'].includes(h)&&!h.startsWith('track-')))}
  for(const b of document.querySelectorAll('#curSeg button'))b.classList.toggle('on',b.dataset.cur===cur);
  if(ro){ro.disconnect();ro=null}
- const fcs=document.getElementById('fchart');if(fcs){ro=new ResizeObserver(()=>fcChart(fcs));ro.observe(fcs)}
+ const fps=document.getElementById('fpchart');const fcs=document.getElementById('fchart');if(fps&&fcs){ro=new ResizeObserver(()=>{fcChart(fcs);fpChart(fps)});ro.observe(fcs);ro.observe(fps)}else if(fcs){ro=new ResizeObserver(()=>fcChart(fcs));ro.observe(fcs)}
  const ps=document.getElementById('pchart');if(ps){ro=new ResizeObserver(()=>pnlChart(ps));ro.observe(ps)}
  const svg=document.getElementById('tchart');if(svg){const t=S.tracks.find(t=>t.id===h.slice(6));ro=new ResizeObserver(()=>chart(svg,t));ro.observe(svg)}
 }
