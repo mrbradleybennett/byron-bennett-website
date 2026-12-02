@@ -213,7 +213,10 @@ function vOverview(){
   return`<div class="row"><a href="#track-${esc(r.t.id)}" title="${esc(r.t.title)}">${esc(r.t.title)}</a>
   <div class="track" aria-label="${esc(r.t.title)}: ${M(r.streams)} so far, ${M(f[1])} likely lifetime"><div class="d" style="width:${p(r.streams)}"></div><div class="r" style="left:${p(r.streams)};width:${p(Math.max(0,f[1]-r.streams))}"></div><div class="w" style="left:${p(f[0])};width:${p(Math.max(0,f[2]-f[0]))}"></div></div>
   <div class="n">${M(f[1])}</div></div>`}).join('');
- const rows=rs.map(r=>`<tr><td><a href="#track-${esc(r.t.id)}">${esc(r.t.title)}</a><br>${tags(flags(r.t,r))}</td><td style="white-space:nowrap">${D(r.t.release)}</td>
+ const PK={title:r=>r.t.title.toLowerCase(),release:r=>r.t.release||'',streams:r=>r.streams,day:r=>r.day,lifetime:r=>r.f?r.f[1]:0,earned:r=>r.est,rate:r=>r.rate.usd,paid:r=>r.paid,profit:r=>r.profit,fprofit:r=>r.fProfit};
+ const prs=rs.slice();if(pSort.k&&PK[pSort.k]){const key=PK[pSort.k];prs.sort((a,b)=>{const x=key(a),y=key(b);return(x<y?-1:x>y?1:0)*pSort.d||a.t.title.localeCompare(b.t.title)})}
+ const pth=(k,l,num)=>`<th${num?' class="num"':''} aria-sort="${pSort.k===k?(pSort.d>0?'ascending':'descending'):'none'}"><button class="sortbtn" data-psort="${k}">${l}${pSort.k===k?(pSort.d>0?' ▲':' ▼'):''}</button></th>`;
+ const rows=prs.map(r=>`<tr><td><a href="#track-${esc(r.t.id)}">${esc(r.t.title)}</a><br>${tags(flags(r.t,r))}</td><td style="white-space:nowrap">${D(r.t.release)}</td>
   <td class="num">${N(r.streams)}</td><td class="num">${N(r.day)}</td><td class="num">${r.f?M(r.f[1]):'—'}</td>
   <td class="num">${money(r.est)}${r.actual?`<br><span class="small">${money(r.actual)} actual</span>`:''}</td><td class="num">US$${N(r.rate.usd)}<br><span class="small">${esc(r.rate.kind)}</span></td><td class="num">${money(r.paid)}</td>
   <td class="num ${r.profit<0?'neg':'pos'}">${money(r.profit)}</td><td class="num ${r.fProfit<0?'neg':'pos'}">${money(r.fProfit)}</td></tr>`).join('');
@@ -234,7 +237,7 @@ function vOverview(){
  <section class="band"><div class="wrap"><h2>Streams so far and still to come</h2><div class="rows">${bars}</div>
  <div class="legend"><span><i style="background:var(--acc)"></i>Streams to date</span><span><i style="background:var(--acc2)"></i>Still to come (likely)</span><span><i style="background:var(--ink);height:2px;vertical-align:3px"></i>Low–high lifetime range</span></div></div></section>
  <section class="band"><div class="wrap"><h2>Profit and loss by track</h2><div class="scroll"><table>
- <thead><tr><th>Track</th><th>Released</th><th class="num">Streams</th><th class="num">Per day</th><th class="num">Lifetime</th><th class="num">Earned</th><th class="num">Per 1M streams</th><th class="num">Costs paid</th><th class="num">Profit to date</th><th class="num">Lifetime profit</th></tr></thead>
+ <thead><tr>${pth('title','Track')}${pth('release','Released')}${pth('streams','Streams',1)}${pth('day','Per day',1)}${pth('lifetime','Lifetime',1)}${pth('earned','Earned',1)}${pth('rate','Per 1M streams',1)}${pth('paid','Costs paid',1)}${pth('profit','Profit to date',1)}${pth('fprofit','Lifetime profit',1)}</tr></thead>
  <tbody>${rows}
  ${genRev||gen.length?`<tr><td>Catalogue-wide costs &amp; revenue</td><td></td><td></td><td></td><td></td><td class="num">${genRev?money(genRev):'—'}</td><td></td><td class="num">${money(genPaid)}</td><td class="num neg">${money(-genPaid)}</td><td class="num neg">${money(-genPaid-genCom)}</td></tr>`:''}
  <tr class="tot"><td>Total</td><td></td><td class="num">${N(tot('streams'))}</td><td class="num">${N(tot('day'))}</td><td class="num">${M(L[1])}</td><td class="num">${money(est+genRev)}</td><td class="num">${cr?'US$'+N(cr):''}</td><td class="num">${money(allPaid)}</td><td class="num">${money(est+genRev-allPaid)}</td><td class="num">${money(fRev+genRev-allPaid-allCom)}</td></tr>
@@ -244,6 +247,7 @@ function vOverview(){
 
 function emptyCat(){return`<section class="band"><div class="wrap"><h1>No tracks yet</h1><p class="sub">Add a track to start the catalogue.</p>${S.canEdit?'<div class="acts"><button class="pri" data-act="track-new">Add track</button></div>':''}</div></section>`}
 
+let pSort={k:'',d:1};try{pSort={...pSort,...JSON.parse(localStorage.getItem('bbpsort')||'{}')}}catch(e){}
 let tSort={k:'',d:1};try{tSort={...tSort,...JSON.parse(localStorage.getItem('bbtsort')||'{}')}}catch(e){}
 let tShow={released:true,upcoming:true,produced:false,demo:false,idea:false,other:false};try{tShow={...tShow,...JSON.parse(localStorage.getItem('bbtshow')||'{}')}}catch(e){}
 function limFor(l,t,r){const out=[],c=+l.cap,txt=String(l.limits||'');
@@ -537,6 +541,7 @@ let fileTarget=null;
 document.addEventListener('click',e=>{
  const c=e.target.closest('[data-cur]');if(c){cur=c.dataset.cur;try{localStorage.setItem('bbcur',cur)}catch(x){}render();return}
  const lso=e.target.closest('[data-lsort]');if(lso){const k=lso.dataset.lsort;const d0=['unl','exc','fee','files','master'].includes(k)?-1:1;lSort=lSort.k!==k?{k,d:d0}:lSort.d===d0?{k,d:-d0}:{k:'',d:1};try{localStorage.setItem('bblsort',JSON.stringify(lSort))}catch(x){}render();return}
+ const ps=e.target.closest('[data-psort]');if(ps){const k=ps.dataset.psort;const d0=['title'].includes(k)?1:-1;pSort=pSort.k!==k?{k,d:d0}:pSort.d===d0?{k,d:-d0}:{k:'',d:1};try{localStorage.setItem('bbpsort',JSON.stringify(pSort))}catch(x){}render();return}
  const so=e.target.closest('[data-tsort]');if(so){const k=so.dataset.tsort;const d0=['streams','lifetime','licences','release'].includes(k)?-1:1;tSort=tSort.k!==k?{k,d:d0}:tSort.d===d0?{k,d:-d0}:{k:'',d:1};try{localStorage.setItem('bbtsort',JSON.stringify(tSort))}catch(x){}render();return}
  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;if(!ACT[a])return;if(b.tagName==='A')e.preventDefault();
  if(ARM.has(a)&&!b.dataset.armed){b.dataset.armed='1';b.dataset.txt=b.textContent;b.textContent='Confirm';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent=b.dataset.txt}},4000);return}
