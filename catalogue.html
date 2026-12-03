@@ -97,7 +97,7 @@ body.rmdragging{cursor:grabbing;user-select:none}
 .tierline.t0 td{color:var(--good);background:light-dark(#e3f3ea,#14281d)}
 .tierline.t1 td{color:light-dark(#9a6a00,#e8b54a);background:light-dark(#fbf1d9,#2e2512)}
 .tierline.t2 td{color:var(--acc);background:light-dark(#fdecdf,#3a2216)}
-.tag.warn{background:light-dark(#fdecdf,#3a2216);color:var(--acc)}.tag.ok{background:light-dark(#e3f3ea,#14281d);color:var(--good)}
+.tag.warn{background:light-dark(#fdecdf,#3a2216);color:var(--acc)}.tag.act{background:#f5c518;color:#1a1a1a;font-weight:700;letter-spacing:.04em}.tag.ok{background:light-dark(#e3f3ea,#14281d);color:var(--good)}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px}
 .card{border:1px solid var(--line);border-radius:10px;padding:16px;background:var(--bg)}
 .splits{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:16px 0 0;font-size:15px}.splits dt{color:var(--mut)}.splits dd{margin:0}
@@ -571,6 +571,31 @@ function vMarketing(){
  const both=tRows.filter(x=>x.rise!==null),avg=a=>a.length?a.reduce((p,v)=>p+v,0)/a.length:0;
  const avgT=avg(both.map(x=>x.tc)),avgM=avg(both.map(x=>x.mc)),avgR=both.length?avg(both.map(x=>x.rise)):null;
  const pctS=v=>(v>=0?'+':'−')+Math.abs(Math.round(v*100))+'%';
+ /* active campaigns: current CPC, the scaling-framework budget for that CPC, and an action */
+ const nm=c=>c.name.replace(/^\[intellijend\]\s*byron-bennett\s*-\s*/i,'');
+ const wk=r=>r?(r.week?'week '+r.week:'base'):'';
+ const actC=cs.filter(c=>/active/i.test(c.status||'')).sort((a,b)=>(a.trackId||'').localeCompare(b.trackId||'')||(b.start||'').localeCompare(a.start||''));
+ const advice=c=>{const cpc=cpcOf(c),tr=tierFor(cpc),bud=cBud(c),b0=FWR[0];
+  if(!FWR.length||!cpc)return{rec:'—',act:false,txt:''};
+  if(cType(c)==='Trial'){const x=tRows.find(r=>r.id===c.trackId);return{rec:'—',act:false,txt:x&&!x.mc?'Trial: sets the main campaign budget (see below)':'Trial'}}
+  if(!tr)return{rec:money(+b0.budgetAUD),act:true,txt:`CPC is above the ${cents(+b0.cpcAUD)} base target: don't add budget; refresh the creatives or let it finish`};
+  const rec=+tr.budgetAUD;
+  if(bud<rec-1)return{rec:money(rec),act:true,txt:`Meets the ${wk(tr)} target (${cents(+tr.cpcAUD)}): raise the budget to ${money(rec)} (+${money(rec-bud)})`};
+  return{rec:money(rec),act:false,txt:`Budget is at or above the ${wk(tr)} level: keep going while CPC holds ${cents(+tr.cpcAUD)} or less`}};
+ const actRows=actC.map(c=>{const cpc=cpcOf(c),tr=tierFor(cpc),a=advice(c),pct=cBud(c)?Math.round(cAUD(c)/cBud(c)*100):0;
+  return`<tr><td>${esc(nm(c))}</td><td>${c.trackId?`<a href="#track-${esc(c.trackId)}">${esc(tname(c.trackId))}</a>`:'—'}</td><td>${esc(cType(c))}</td><td style="white-space:nowrap">${D(c.start)} – ${D(c.end)}</td>
+  <td class="num">${money(cAUD(c))}</td><td class="num">${money(cBud(c))}<br><span class="small">${pct}% spent</span></td><td class="num">${N(+c.clicks||0)}</td>
+  <td class="num"><b>${cpc?cents(cpc):'—'}</b></td><td class="small">${cpc?esc(tierLbl(tr)):''}</td><td class="num"><b>${a.rec}</b></td>
+  <td>${a.act?'<span class="tag act">ACTION</span> ':''}<span class="small">${esc(a.txt)}</span></td></tr>`}).join('');
+ /* recommended main campaign for tracks with an active trial and no release campaign yet */
+ const recMain=tRows.filter(x=>x.tc&&!x.mc&&actC.some(c=>c.trackId===x.id&&cType(c)==='Trial')).map(x=>{
+  const proj=avgR!==null?x.tc*(1+avgR):x.tc,tr=tierFor(proj),b0=FWR[0],r=tr||b0;
+  return`<tr><td><b>${esc(x.t?x.t.title:x.id)} main campaign</b> <span class="small">(recommended)</span></td><td>${x.t?`<a href="#track-${esc(x.id)}">${esc(x.t.title)}</a>`:'—'}</td><td>Release</td><td class="small">Not started</td>
+  <td class="num">—</td><td class="num">—</td><td class="num">—</td>
+  <td class="num"><b>≈${cents(proj)}</b><br><span class="small">projected from ${cents(x.tc)} trial</span></td><td class="small">${esc(tierLbl(tr))}</td><td class="num"><b>${r?money(+r.budgetAUD):'—'}</b></td>
+  <td><span class="tag act">ACTION</span> <span class="small">${tr?`Set the main campaign at ${money(+r.budgetAUD)} (${wk(tr)} level). Add the ${money(+(FWR[1]||b0).scaleAUD)} weekly step only while it holds ${cents(+tr.cpcAUD)} or less.`:`Projected CPC is above the ${cents(+b0.cpcAUD)} base target, so start at the base budget of ${money(+b0.budgetAUD)} with the best creatives only. Add the ${money(+(FWR[1]||b0).scaleAUD)} weekly step once it holds ${cents(+b0.cpcAUD)} or less.`} Projection = trial CPC plus the average ${avgR!==null?pctS(avgR):''} rise from trial to main.</span></td></tr>`}).join('');
+ const actSec=actRows||recMain?`<section class="band"><div class="wrap"><h2>Active campaigns</h2><div class="scroll"><table><thead><tr><th>Campaign</th><th>Track</th><th>Type</th><th>Dates</th><th class="num">Spent</th><th class="num">Budget</th><th class="num">Link clicks</th><th class="num">Current CPC</th><th>Framework</th><th class="num">Scaling budget</th><th>Action</th></tr></thead><tbody>${actRows}${recMain}</tbody></table></div>
+ <p class="small">Scaling budget = the scaling framework's budget for the furthest week whose CPC target the current CPC meets (Marketing › Scaling). <b>ACTION</b> = the budget set in Intellijend doesn't match the framework, or the CPC is above the base target.</p></div></section>`:'';
  const tTable=tRows.map(x=>`<tr><td>${x.t?`<a href="#track-${esc(x.id)}">${esc(x.t.title)}</a>`:'—'}</td><td class="num">${x.n}</td><td class="num">${money(x.sp)}</td><td class="num">${N(x.cl)}</td><td class="num"><b>${x.cpc?cents(x.cpc):'—'}</b></td><td class="num">${x.tc?cents(x.tc):'—'}</td><td class="num">${x.mc?cents(x.mc):x.tc&&avgR!==null?`<span class="small" title="Trial CPC plus the average rise of ${pctS(avgR)}"><i>≈${cents(x.tc*(1+avgR))} projected</i></span>`:'—'}</td><td class="num">${x.rise!==null?pctS(x.rise):'—'}</td><td class="num">${x.streams&&x.sp?cents(x.sp/x.streams*1000):'—'}</td><td class="num">${x.ledg?money(x.ledg):'—'}</td><td class="num ${Math.abs(x.sp-x.ledg)>50?'neg':''}">${x.ledg?money(x.sp-x.ledg):'—'}</td></tr>`).join('');
  const tiers=((sc&&sc.tiers)||[]).map(t=>/^base/i.test(t.name)&&FWR.length?{...t,eur:+FWR[0].budgetEUR}:t); /* the base campaign tier is the framework's base budget */
  const lvl=eur=>{const rows=FWR;if(!rows.length)return null;let best=rows[0];for(const r of rows)if(Math.abs(+r.budgetEUR-eur)<Math.abs(+best.budgetEUR-eur))best=r;return best};
@@ -613,6 +638,7 @@ function vMarketing(){
  <div class="kpi"><b>${pctS(avgR)}</b><span>Average rise in CPC, trial → main (average of each track's rise)</span></div>
  <div class="kpi"><b>+${cents(avgM-avgT)}</b><span>Increase from trial · average extra cost per click in the main campaign</span></div>`:''}
 </div></div></section>
+ ${actSec}
  <section class="band"><div class="wrap"><h2>By track</h2><div class="scroll"><table><thead><tr>${th('track','Track')}${th('n','Campaigns',1)}${th('sp','Spent',1)}${th('cl','Link clicks',1)}${th('cpc','CPC',1)}${th('tc','Trial CPC',1)}${th('mc','Main campaign CPC',1)}${th('rise','Trial → main',1)}${th('per','Ad spend per 1K Spotify streams to date',1)}${th('ledg','Meta ad charges (bank)',1)}${th('diff','Difference',1)}</tr></thead><tbody>${tTable}</tbody></table></div>
  <p class="small">Trial CPC and main campaign CPC = spend ÷ link clicks across that track's Trial and Release campaigns (A/B tests and follow-ups are left out). Trial → main = how much more each click cost in the main campaign. For a track with a trial but no main campaign yet, the main campaign CPC is projected as its trial CPC plus the average rise.</p>
  <p class="small">"Meta ad charges (bank)" are the Facebook charges on the Macquarie and Wise accounts, allocated to tracks by which campaigns were running that day. They are what the P&amp;L counts; Facebook bills in arrears, so the split by track is approximate.</p></div></section>
