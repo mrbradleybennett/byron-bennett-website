@@ -537,9 +537,10 @@ const cType=c=>c.type||(/trial/i.test(c.name)?'Trial':/a\/?b\s*test/i.test(c.nam
 /* the framework week whose AUD CPC target this CPC meets (lower CPC = further up the ladder) */
 /* framework rows: per-week CPC targets from the sheet; budgets from the editable base + weekly scale step (EUR), converted at the site's rates */
 let FWR=[];
-function fwRows(){const sc=S.scaling;if(!sc||!sc.rows)return[];const base=has(sc.baseEUR)?+sc.baseEUR:null,step=has(sc.stepEUR)?+sc.stepEUR:null;
- return sc.rows.map((r,i)=>{if(base===null)return r;const eur=base+(step||0)*i,sEur=i?(step||0):0,aud=x=>Math.round(x*R().eurAud),usd=x=>Math.round(x*R().eurAud/R().usdAud);
-  return{...r,budgetEUR:eur,scaleEUR:sEur,budgetAUD:aud(eur),scaleAUD:aud(sEur),budgetUSD:usd(eur),scaleUSD:usd(sEur)}})}
+function fwRows(){const sc=S.scaling;if(!sc||!sc.rows)return[];const base=has(sc.baseEUR)&&+sc.baseEUR>0?+sc.baseEUR:2000;
+ const pct=has(sc.stepPct)?+sc.stepPct:has(sc.stepEUR)?+sc.stepEUR/base*100:10,step=base*pct/100;
+ return sc.rows.map((r,i)=>{const eur=base+step*i,sEur=i?step:0,aud=x=>Math.round(x*R().eurAud),usd=x=>Math.round(x*R().eurAud/R().usdAud);
+  return{...r,stepPct:pct,budgetEUR:eur,scaleEUR:sEur,accEUR:step*i,budgetAUD:aud(eur),scaleAUD:aud(sEur),budgetUSD:usd(eur),scaleUSD:usd(sEur)}})}
 function tierFor(cpc){const rows=FWR;if(!cpc||!rows.length)return null;let hit=null;for(const r of rows)if(cpc<=+r.cpcAUD+1e-9)hit=r;return hit}
 const tierLbl=r=>!r?'Above base target':r.week?'Week '+r.week+' target':'Base target';
 const cents=aud=>money(aud,1);
@@ -577,7 +578,7 @@ function vMarketing(){
  const actC=cs.filter(c=>/active/i.test(c.status||'')).sort((a,b)=>(a.trackId||'').localeCompare(b.trackId||'')||(b.start||'').localeCompare(a.start||''));
  const advice=c=>{const cpc=cpcOf(c),tr=tierFor(cpc),bud=cBud(c),b0=FWR[0];
   if(!FWR.length||!cpc)return{rec:'—',act:false,txt:''};
-  if(cType(c)==='Trial'){const x=tRows.find(r=>r.id===c.trackId);return{rec:'—',act:false,txt:x&&!x.mc?'Trial: sets the main campaign budget (see below)':'Trial'}}
+  if(cType(c)==='Trial')return{rec:tr?money(+tr.budgetAUD):'—',act:false,txt:'',noLine:true};
   if(!tr&&cpc>0.5)return{rec:'—',act:'STOP',txt:`CPC is above A$0.50 (Tier C): stop the campaign and keep the remaining ${money(Math.max(0,bud-cAUD(c)))}`};
   if(!tr)return{rec:'No more',act:'HOLD',txt:`CPC is above the ${cents(+b0.cpcAUD)} base target but under A$0.50: don't add budget; let it finish (${money(Math.max(0,bud-cAUD(c)))} left). A follow-up needs saves per listener of 10% or more.`};
   const rec=+tr.budgetAUD;
@@ -587,7 +588,7 @@ function vMarketing(){
   return`<tr><td>${esc(nm(c))}</td><td>${c.trackId?`<a href="#track-${esc(c.trackId)}">${esc(tname(c.trackId))}</a>`:'—'}</td><td>${esc(cType(c))}</td><td style="white-space:nowrap">${D(c.start)} – ${D(c.end)}</td>
   <td class="num">${money(cAUD(c))}</td><td class="num">${money(cBud(c))}<br><span class="small">${pct}% spent</span></td><td class="num">${N(+c.clicks||0)}</td>
   <td class="num"><b>${cpc?cents(cpc):'—'}</b></td><td class="small">${cpc?esc(tierLbl(tr)):''}</td><td class="num"><b>${a.rec}</b></td></tr>
-  <tr class="actline"><td colspan="10">${a.act?`<span class="tag ${a.act==='HOLD'?'warn':'act'}">${a.act===true?'ACTION':a.act}</span> `:''}<span class="small">${esc(a.txt)}</span></td></tr>`}).join('');
+  ${a.noLine?'':`<tr class="actline"><td colspan="10">${a.act?`<span class="tag ${a.act==='HOLD'?'warn':'act'}">${a.act===true?'ACTION':a.act}</span> `:''}<span class="small">${esc(a.txt)}</span></td></tr>`}`}).join('');
  /* recommended main campaign for tracks with an active trial and no release campaign yet */
  const recMain=tRows.filter(x=>x.tc&&!x.mc&&actC.some(c=>c.trackId===x.id&&cType(c)==='Trial')).map(x=>{
   const proj=avgR!==null?x.tc*(1+avgR):x.tc,tr=tierFor(proj),b0=FWR[0],r=tr||b0;
@@ -603,15 +604,15 @@ function vMarketing(){
  const cpcCur=r=>cur==='USD'?'US$'+(+r.cpcUSD).toFixed(2):cur==='EUR'?'€'+(+r.cpcEUR).toFixed(2):'A$'+(+r.cpcAUD).toFixed(2);
  const tPos=t=>{const i=FWR.findIndex(r=>+r.budgetEUR>=t.eur-1e-9);return i<0?FWR.length:i};
  const tierAt=r=>tiers.filter(t=>tPos(t)===FWR.indexOf(r));
- const tline=t=>`<tr class="tierline t${tiers.indexOf(t)%3}"><td colspan="11">${esc(t.name)} · ${cur==='EUR'?'€'+N(t.eur):money(toAUD(t.eur,'EUR'))+' (€'+N(t.eur)+')'}</td></tr>`;
+ const tline=t=>`<tr class="tierline t${tiers.indexOf(t)%3}"><td colspan="5">${esc(t.name)} · ${cur==='EUR'?'€'+N(t.eur):money(toAUD(t.eur,'EUR'))+' (€'+N(t.eur)+')'}</td></tr>`;
  const bandOf=i=>{const passed=tiers.filter(t=>tPos(t)<=i).length;return passed>0&&passed<tiers.length?' class="band'+(passed%3)+'"':''};
+ const amtE=eur=>cur==='EUR'?'€'+N(eur):money(eur*R().eurAud);
+ const scaleForm=FWR.length&&S.canEdit?`<form id="scaleF" class="acts" style="align-items:end;gap:12px;margin:14px 0 4px"><label>Base campaign (€)<input type="number" name="baseEUR" min="1" step="50" value="${esc(FWR[0].budgetEUR)}" style="width:130px"></label><label>Weekly scale (% of base)<input type="number" name="stepPct" min="0" step="0.5" value="${esc(+(+FWR[0].stepPct).toFixed(2))}" style="width:130px"></label><button class="pri" type="submit">Update framework</button><span class="small">Weekly scale = ${amtE(FWR[0].budgetEUR*FWR[0].stepPct/100)}. Budgets show in the currency chosen at the top. CPC targets stay as set in the sheet.</span></form>`:FWR.length?`<p class="small">Base campaign €${N(FWR[0].budgetEUR)} · weekly scale ${N(FWR[0].stepPct)}% of base</p>`:'';
  const fw=FWR.length?`<section class="band"><div class="wrap"><h2>Scaling framework</h2>
-  ${(()=>{const b=FWR[0],t=FWR[FWR.length-1],st=FWR[1]||b,E=S.canEdit;
-  const amt=(eur)=>cur==='EUR'?'€'+N(eur):money(toAUD(eur,'EUR'))+' (€'+N(eur)+')';
-  return`<p class="sub" style="max-width:75ch">Start on a base budget of ${amt(b.budgetEUR)} with a CPC target of ${cpcCur(b)}. Each week the campaign holds its CPC target, add the scale step of ${amt(st.scaleEUR)} and the target tightens by about a cent. After ${t.week} weeks the budget reaches ${amt(t.budgetEUR)} at a target of ${cpcCur(t)}. Base campaigns are planned over ${N(sc.baseDays||40)} days, and launch spend follows the 7-day curve below.</p>
-  ${E?`<form id="scaleF" class="acts" style="align-items:end;gap:12px;margin:6px 0 16px"><label>Base campaign (€)<input type="number" name="baseEUR" min="0" step="50" value="${esc(b.budgetEUR)}" style="width:130px"></label><label>Weekly scale amount (€)<input type="number" name="stepEUR" min="0" step="10" value="${esc(st.scaleEUR)}" style="width:130px"></label><button class="pri" type="submit">Update framework</button><span class="small">Budgets recalculate in AUD and USD at the Rates &amp; data rates. CPC targets stay as set in the sheet.</span></form>`:''}`})()}
-  <div class="scroll"><table><thead><tr><th>Week</th><th class="num">Budget AUD</th><th class="num">Scale AUD</th><th class="num">Budget EUR</th><th class="num">Scale EUR</th><th class="num">Budget USD</th><th class="num">Scale USD</th><th class="num">CPC target USD</th><th class="num">CPC target AUD</th><th class="num">CPC target EUR</th><th>Campaigns at this level</th></tr></thead><tbody>
-  ${FWR.map((r,ri)=>{const here=S.campaigns.filter(c=>tierFor(cpcOf(c))===r&&+c.clicks>20);const tt=tierAt(r);return`${tt.map(tline).join('')}<tr${bandOf(ri)}><td>${r.week?r.week:'Base'}</td><td class="num">A$${N(r.budgetAUD)}</td><td class="num">A$${N(r.scaleAUD)}</td><td class="num">€${N(r.budgetEUR)}</td><td class="num">€${N(r.scaleEUR)}</td><td class="num">US$${N(r.budgetUSD)}</td><td class="num">US$${N(r.scaleUSD)}</td><td class="num">US$${(+r.cpcUSD).toFixed(2)}</td><td class="num">A$${(+r.cpcAUD).toFixed(2)}</td><td class="num">€${(+r.cpcEUR).toFixed(2)}</td><td class="small">${here.map(c=>esc(c.name.replace(/^\[intellijend\]\s*byron-bennett\s*-\s*/i,''))).join(', ')}</td></tr>`}).join('')}${tiers.filter(t=>tPos(t)>=FWR.length).map(tline).join('')}
+  ${(()=>{const b=FWR[0],t=FWR[FWR.length-1],st=FWR[1]||b;
+  return`<p class="sub" style="max-width:75ch">Start on a base budget of ${amtE(b.budgetEUR)} with a CPC target of ${cpcCur(b)}. Each week the campaign holds its CPC target, add the scale step of ${amtE(st.scaleEUR)} (${N(b.stepPct)}% of base) and the target tightens by about a cent. After ${t.week} weeks the budget reaches ${amtE(t.budgetEUR)} at a target of ${cpcCur(t)}. Base campaigns are planned over ${N(sc.baseDays||40)} days, and launch spend follows the 7-day curve below.</p>`})()}
+  <div class="scroll"><table><thead><tr><th>Week</th><th class="num">Budget</th><th class="num">Accumulated scale</th><th class="num">CPC target</th><th>Campaigns at this level</th></tr></thead><tbody>
+  ${FWR.map((r,ri)=>{const here=S.campaigns.filter(c=>tierFor(cpcOf(c))===r&&+c.clicks>20);const tt=tierAt(r);return`${tt.map(tline).join('')}<tr${bandOf(ri)}><td>${r.week?r.week:'Base'}</td><td class="num"><b>${amtE(r.budgetEUR)}</b></td><td class="num">${r.accEUR?'+'+amtE(r.accEUR):'—'}</td><td class="num">${cpcCur(r)}</td><td class="small">${here.map(c=>esc(c.name.replace(/^\[intellijend\]\s*byron-bennett\s*-\s*/i,''))).join(', ')}</td></tr>`}).join('')}${tiers.filter(t=>tPos(t)>=FWR.length).map(tline).join('')}
   </tbody></table></div>
   ${sc.dayCurve?`<h3 style="margin-top:22px">Launch spend curve, first 7 days</h3><div class="scroll"><table><thead><tr><th></th>${sc.dayCurve.map((_,i)=>`<th class="num">Day ${i+1}</th>`).join('')}</tr></thead><tbody>
   <tr><td>Share of budget</td>${sc.dayCurve.map(v=>`<td class="num">${v}%</td>`).join('')}</tr>
@@ -626,7 +627,7 @@ function vMarketing(){
  const scaleTab=location.hash==='#marketing-scaling';
  const sub=`<div class="subnav" role="tablist"><a role="tab" href="#marketing" class="${scaleTab?'':'on'}" aria-selected="${!scaleTab}">Campaigns</a><a role="tab" href="#marketing-scaling" class="${scaleTab?'on':''}" aria-selected="${scaleTab}">Scaling</a></div>`;
  if(scaleTab)return`<section class="band"><div class="wrap"><h1>Digital marketing</h1>${sub}
- <p class="sub">Campaign tiers and the scaling framework used to grow Intellijend (Meta) budgets.</p></div></section>
+ <p class="sub">Campaign tiers and the scaling framework used to grow Intellijend (Meta) budgets.</p>${scaleForm}</div></section>
  ${tierSec}
  ${fw}`;
  return`<section class="band"><div class="wrap"><h1>Digital marketing</h1>${sub}
@@ -1087,8 +1088,8 @@ document.addEventListener('submit',async e=>{
  if(e.target.id==='monF'){e.preventDefault();const fd=new FormData(e.target),m=fd.get('month');let n=0;
   for(const [k,v] of fd.entries()){if(!k.startsWith('m__')||v==='')continue;const id=k.slice(3);try{await put('monthly',id+'_'+m,{trackId:id,month:m,streams:+v});n++}catch(err){toast('Failed on '+tname(id)+': '+err.message)}}
   toast('Saved '+n+' track'+(n===1?'':'s')+' for '+m)}
- if(e.target.id==='scaleF'){e.preventDefault();const fd=new FormData(e.target);const b=+fd.get('baseEUR'),st=+fd.get('stepEUR');if(!(b>0)||st<0){toast('Enter a base above 0 and a scale amount of 0 or more');return}
-  try{await setDoc(dref('config','scaling'),{baseEUR:b,stepEUR:st,updated:today()},{merge:true});toast('Framework updated')}catch(err){toast('Save failed: '+err.message)}}
+ if(e.target.id==='scaleF'){e.preventDefault();const fd=new FormData(e.target);const b=+fd.get('baseEUR'),pc=+fd.get('stepPct'),st=Math.round(b*pc/100*100)/100;if(!(b>0)||!(pc>=0)){toast('Enter a base above 0 and a scale % of 0 or more');return}
+  try{await setDoc(dref('config','scaling'),{baseEUR:b,stepPct:pc,stepEUR:st,updated:today()},{merge:true});toast('Framework updated')}catch(err){toast('Save failed: '+err.message)}}
  if(e.target.id==='ratesF'){e.preventDefault();const fd=new FormData(e.target);const v={ratePerM:+fd.get('ratePerM'),usdAud:+fd.get('usdAud'),eurAud:+fd.get('eurAud'),updated:today()};
   try{await setDoc(dref('config','rates'),v);toast('Rates saved')}catch(err){toast('Save failed: '+err.message)}}});
 let tt=0;function toast(s){const t=document.getElementById('toast');t.textContent=s;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600)}
