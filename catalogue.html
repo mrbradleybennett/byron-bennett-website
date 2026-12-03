@@ -109,6 +109,10 @@ body.rmdragging{cursor:grabbing;user-select:none}
 .note{background:var(--panel);border-left:3px solid var(--acc);padding:10px 14px;margin:0 auto;max-width:1240px;font-size:14px}
 .empty{color:var(--mut);padding:18px 0}
 .small{font-size:13px;color:var(--mut)}
+.agrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:14px 0 18px}.agrid button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);text-align:left;cursor:pointer;border-left-width:4px}
+.agrid button b{font-family:Archivo,Inter,system-ui,sans-serif;font-size:26px;font-weight:600;line-height:1.1}.agrid button span{font-size:13px;color:var(--mut)}.agrid button.on{outline:2px solid var(--ink);outline-offset:1px}
+.agrid .s-critical,.sev.s-critical{border-left-color:var(--bad)}.agrid .s-high,.sev.s-high{border-left-color:var(--acc)}.agrid .s-medium,.sev.s-medium{border-left-color:light-dark(#9a6a00,#e8b54a)}.agrid .s-low,.sev.s-low{border-left-color:var(--teal)}.agrid .s-all{border-left-color:var(--ink)}
+.sev{display:inline-block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:2px 8px;border-radius:6px;border-left:4px solid;background:var(--panel);margin-right:8px;min-width:64px}
 .att{list-style:none;padding:0;margin:0}.att li{padding:10px 0;border-bottom:1px solid var(--line)}
 #modal{position:fixed;inset:0;background:rgb(0 0 0/.45);display:none;align-items:flex-start;justify-content:center;padding:4vh 12px;z-index:20;overflow:auto}
 #modal.open{display:flex}
@@ -200,7 +204,11 @@ function revSection(){const F=forecastData();if(!F)return'';
  return`<section class="band"><div class="wrap"><h2>Revenue: last 12 months and next 12 months</h2>
  <div class="kpis tight"><div class="kpi"><b>${money(pT)}</b><span>Last 12 months${past.length?' ('+mlbl(past[0].m)+'–'+mlbl(past[past.length-1].m)+')':''}${estN?', '+estN+' month'+(estN>1?'s':'')+' estimated':''}</span></div>
  <div class="kpi"><b>${money(nT)}</b><span>Next 12 months, forecast${next.length?' ('+mlbl(next[0].m)+'–'+mlbl(next[next.length-1].m)+')':''}</span></div>
- <div class="kpi"><b class="${chg<0?'neg':'pos'}">${pT?(chg>=0?'+':'')+Math.round(chg*100)+'%':'—'}</b><span>Next 12 vs last 12</span></div></div>
+ <div class="kpi"><b class="${chg<0?'neg':'pos'}">${pT?(chg>=0?'+':'')+Math.round(chg*100)+'%':'—'}</b><span>Next 12 vs last 12</span></div>
+ <div class="kpi"><b>${pct(F.gR)}</b><span>Revenue growth a month${FC.scen?` (${FC.scen[0]==='g'?'growth goal':'no releases'})`:FC.gR!=null?' (set by you)':` (last ${FC.win} months)`}</span></div></div>
+ <div class="scenbox"><div class="scol">
+ <div class="scen"><span class="small">Growth goals</span>${[0,3,6,10,20].map(v=>`<button class="sm ${FC.scen==='g'+v?'pri':''}" data-fcscen="g${v}">${v?'+'+v:0}%</button>`).join('')}</div>
+ <div class="scen"><span class="small">History</span>${[3,6,12].map(n=>`<button class="sm ${!FC.scen&&FC.win===n&&FC.gS==null&&FC.gR==null?'pri':''}" data-fcwin="${n}" title="Last ${n} months: revenue ${pct(F.w[n][1])} a month">Last ${n} months</button>`).join('')}</div></div></div>
  <div class="fig" style="margin-top:14px"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="Monthly revenue, last 12 months and next 12 months forecast">${bars}${split}</svg></div>
  <div class="legend"><span><i style="background:var(--good)"></i>Actual (DistroKid)</span><span><i style="background:light-dark(#8cc9a6,#3f8a62)"></i>Estimated (not fully reported yet)</span><span><i style="background:light-dark(#b9e2c9,#1f4a33)"></i>Forecast</span></div>
  <p class="small" style="margin-top:6px">Streaming income from DistroKid by sale month, after splits. The forecast uses the growth settings on Financial › Forecasts. <a href="#money-forecast">Open forecasts</a></p></div></section>`}
@@ -265,13 +273,41 @@ function roll(t){const s=latest(t.id),f=fc(t,s),rt=rateFor(t),ps=rt.usd/1e6*R().
 function flags(t,r){const out=[];const ls=licOf(t.id);
  if(t.status!=='upcoming'&&!ls.length)out.push(['warn','No licence on file']);
  for(const l of ls){if(l.status==='pending')out.push(['warn',(l.type||'Licence')+' pending']);
-  if(+l.cap&&l.status!=='superseded'&&r.f&&r.f[2]>+l.cap)out.push(['warn','Cap '+M(l.cap)+' · forecast up to '+M(r.f[2])]);
+  if(+l.cap&&l.status!=='superseded'&&r.f&&r.f[2]>+l.cap)out.push(['warn','Cap '+M(l.cap)+' · '+Math.round((r.streams||0)/+l.cap*100)+'% used · forecast up to '+M(r.f[2])]);
   if(l.status!=='superseded'&&/^\d{4}-\d\d-\d\d$/.test(l.cancelEnds||'')&&l.cancelEnds>=today()&&(new Date(l.cancelEnds)-new Date(today()))/864e5<=60)out.push(['warn',pname(l)+' can cancel until '+D(l.cancelEnds)])}
  if(r.com)out.push(['warn',money(r.com)+' committed']);
  if(ms(t)<100)out.push(['',ms(t)+'% of master']);
  return out}
 const pname=l=>l.short||String(l.producer||'Producer').split(' (')[0];
 const tags=a=>a.map(([k,v])=>`<span class="tag ${k}">${esc(v)}</span>`).join('');
+
+/* ---------- needs attention ---------- */
+const SEV=['critical','high','medium','low'],SEVL={critical:'Critical',high:'High',medium:'Medium',low:'Low',all:'All'};
+let attnF='all';try{attnF=localStorage.getItem('bbattn')||'all'}catch(e){}
+const daysTo=d=>Math.round((new Date(d+'T00:00:00')-new Date(today()+'T00:00:00'))/864e5);
+function attnItems(rs){const out=[],add=(sev,t,txt)=>out.push({sev,t,txt});
+ for(const r of rs){const t=r.t,ls=licOf(t.id);
+  if(!ls.length)add('critical',t,'Released with no licence on file');
+  for(const l of ls){if(l.status==='superseded')continue;
+   if(l.status==='pending')add('high',t,(l.type||'Licence')+' pending');
+   if(+l.cap){const cap=+l.cap,used=(r.streams||0)/cap,f=r.f||[r.streams,r.streams,r.streams],u=Math.round(used*100);
+    const txt=`${pname(l)} cap ${M(cap)} · ${u}% used now · forecast ${M(f[1])} likely, up to ${M(f[2])}`;
+    if(used>=1||(used>=.8&&f[1]>=cap))add('critical',t,txt);else if(f[1]>cap)add('high',t,txt);else if(f[2]>cap)add('medium',t,txt);else if(used>=.5)add('low',t,txt)}
+   if(/^\d{4}-\d\d-\d\d$/.test(l.cancelEnds||'')&&l.cancelEnds>=today()){const d=daysTo(l.cancelEnds);if(d<=60)add(d<=14?'high':'medium',t,`${pname(l)} can cancel until ${D(l.cancelEnds)} (${d} day${d===1?'':'s'})`)}}
+  if(r.com)add('low',t,money(r.com)+' committed')}
+ for(const t of S.tracks.filter(t=>t.status==='upcoming')){const d=t.release?daysTo(t.release):null,ls=licOf(t.id).filter(l=>l.status!=='superseded');
+  if(d!=null&&d<0)add('high',t,'Release date '+D(t.release)+' has passed: release it or move it');
+  else if(!ls.length)add(d!=null&&d<=14?'critical':d!=null&&d<=45?'high':'medium',t,'No licence yet · releases '+D(t.release)+(d!=null?' ('+d+' days)':''));
+  else{for(const l of ls)if(l.status==='pending')add(d!=null&&d<=14?'high':'medium',t,(l.type||'Licence')+' pending · releases '+D(t.release));
+   add('low',t,'Releases '+D(t.release)+(d!=null?' ('+d+' days)':''))}
+  const c=roll(t).com;if(c)add('low',t,money(c)+' committed')}
+ return out.sort((a,b)=>SEV.indexOf(a.sev)-SEV.indexOf(b.sev)||(a.t.release||'').localeCompare(b.t.release||''))}
+function attnSection(all){if(!all.length)return'';const n=k=>k==='all'?all.length:all.filter(x=>x.sev===k).length;
+ const f=attnF==='all'||n(attnF)?attnF:'all',list=f==='all'?all:all.filter(x=>x.sev===f);
+ return`<section class="band"><div class="wrap"><h2>Needs attention</h2>
+ <div class="agrid" role="group" aria-label="Filter by priority">${[...SEV,'all'].map(k=>`<button class="s-${k} ${f===k?'on':''}" data-attn="${k}" aria-pressed="${f===k}"><b>${n(k)}</b><span>${SEVL[k]}</span></button>`).join('')}</div>
+ <ul class="att">${list.map(x=>`<li><span class="sev s-${x.sev}">${SEVL[x.sev]}</span><a href="#track-${esc(x.t.id)}">${esc(x.t.title)}</a> — ${esc(x.txt)}</li>`).join('')}</ul>
+ <p class="small" style="margin-top:10px">Critical: released without a licence, a stream cap already passed (or 80%+ used and the likely forecast passes it), or a release within 14 days with no licence. High: likely forecast passes a cap, pending licence, cancellation window closing within 14 days, missed release date, or a release within 45 days with no licence. Medium: only the high-case forecast passes a cap, or a cancellation window within 60 days. Low: committed costs, upcoming releases, caps half used.</p></div></section>`}
 
 /* ---------- views ---------- */
 function vOverview(){
@@ -297,9 +333,7 @@ function vOverview(){
   <td class="num">${N(r.streams)}</td><td class="num">${N(r.day)}</td><td class="num">${r.f?M(r.f[1]):'—'}</td>
   <td class="num">${money(r.est)}${r.actual?`<br><span class="small">${money(r.actual)} actual</span>`:''}</td><td class="num">US$${N(r.rate.usd)}<br><span class="small">${esc(r.rate.kind)}</span></td><td class="num">${money(r.paid)}</td>
   <td class="num ${r.profit<0?'neg':'pos'}">${money(r.profit)}</td><td class="num ${r.fProfit<0?'neg':'pos'}">${money(r.fProfit)}</td></tr>`).join('');
- const attn=[];
- for(const r of rs)for(const [k,v] of flags(r.t,r))if(k==='warn')attn.push(`<li><a href="#track-${esc(r.t.id)}">${esc(r.t.title)}</a> — ${esc(v)}</li>`);
- for(const t of S.tracks.filter(t=>t.status==='upcoming'))attn.push(`<li><a href="#track-${esc(t.id)}">${esc(t.title)}</a> — releases ${D(t.release)}${tags(flags(t,roll(t)).filter(f=>f[0]==='warn'))}</li>`);
+  const attnAll=attnItems(rs);
  return`<section class="band"><div class="wrap">${ovSub(false)}
  <h1>${M(L[1])} lifetime streams forecast across ${rs.length} tracks</h1>
  <p class="sub">Likely case from the latest snapshot (${D(last)}), range ${M(L[0])}–${M(L[2])}. ${cr?`Each track is projected at its own actual DistroKid earnings per 1M Spotify streams. Tracks DistroKid hasn't paid Spotify for yet use the catalogue actual, US$${N(cr)} per 1M at a full master share, scaled to Byron's share.`:`Estimates use US$${N(R().ratePerM)} per 1M streams until actuals are in, after the share of each master Byron doesn't own, before publishing.${dkRate?` DistroKid reports so far pay US$${N(dkRate)} per 1M plays across all stores.`:''}`}</p>
@@ -321,7 +355,7 @@ function vOverview(){
  <tr class="tot"><td>Total</td><td></td><td class="num">${N(tot('streams'))}</td><td class="num">${N(tot('day'))}</td><td class="num">${M(L[1])}</td><td class="num">${money(est+genRev)}</td><td class="num">${cr?'US$'+N(cr):''}</td><td class="num">${money(allPaid)}</td><td class="num">${money(est+genRev-allPaid)}</td><td class="num">${money(fRev+genRev-allPaid-allCom)}</td></tr>
  </tbody></table></div>
  <p class="small">“Earned” uses actual DistroKid earnings for the months DistroKid has reported, plus streams × the per-1M rate for streams it hasn't reported yet. “Per 1M streams” is what each track actually earns from DistroKid (all stores) per 1M Spotify streams, over the months DistroKid has reported Spotify for it, and it drives each track's forecast; otherwise the catalogue's actual rate scaled to Byron's master share, or the setting on the Rates page. DistroKid withdrawals are cash transfers and aren't counted. Lifetime profit takes off committed costs too.</p></div></section>
- ${attn.length?`<section class="band"><div class="wrap"><h2>Needs attention</h2><ul class="att">${attn.join('')}</ul></div></section>`:''}`}
+ ${attnSection(attnAll)}`}
 
 function emptyCat(){return`<section class="band"><div class="wrap"><h1>No tracks yet</h1><p class="sub">Add a track to start the catalogue.</p>${S.canEdit?'<div class="acts"><button class="pri" data-act="track-new">Add track</button></div>':''}</div></section>`}
 
@@ -961,6 +995,7 @@ document.addEventListener('click',e=>{
   FC.scen=k;saveFC();render();return}
  const pmc=e.target.closest('[data-pmonth]');if(pmc){e.preventDefault();pMonth=pMonth===pmc.dataset.pmonth?'':pmc.dataset.pmonth;render();return}
  const cso=e.target.closest('[data-csort]');if(cso){const k=cso.dataset.csort;const d0=['spent','budget','clicks','start'].includes(k)?-1:1;cSort=cSort.k!==k?{k,d:d0}:cSort.d===d0?{k,d:-d0}:{k:'',d:1};try{localStorage.setItem('bbcsort',JSON.stringify(cSort))}catch(x){}render();return}
+ const af=e.target.closest('[data-attn]');if(af){attnF=af.dataset.attn;try{localStorage.setItem('bbattn',attnF)}catch(x){}render();return}
  const ps=e.target.closest('[data-psort]');if(ps){const k=ps.dataset.psort;const d0=['title'].includes(k)?1:-1;pSort=pSort.k!==k?{k,d:d0}:pSort.d===d0?{k,d:-d0}:{k:'',d:1};try{localStorage.setItem('bbpsort',JSON.stringify(pSort))}catch(x){}render();return}
  const so=e.target.closest('[data-tsort]');if(so){const k=so.dataset.tsort;const d0=['streams','lifetime','licences','release'].includes(k)?-1:1;tSort=tSort.k!==k?{k,d:d0}:tSort.d===d0?{k,d:-d0}:{k:'',d:1};try{localStorage.setItem('bbtsort',JSON.stringify(tSort))}catch(x){}render();return}
  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;if(!ACT[a])return;if(b.tagName==='A')e.preventDefault();
