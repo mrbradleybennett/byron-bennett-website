@@ -974,7 +974,7 @@ function draw(){
  const y=window.scrollY,same=draw.last===h;draw.last=h;
  document.getElementById('main').innerHTML=html;
  if(same)window.scrollTo(0,y);
- for(const a of document.querySelectorAll('#nav a')){const k=a.getAttribute('href').slice(1);a.classList.toggle('on',k===h||(k==='marketing'&&(h==='marketing-scaling'||h==='marketing-interests'))||(k==='tracks'&&h==='tracks-roadmap')||(k==='money'&&h==='money-forecast')||(k==='tracks'&&h.startsWith('track-'))||(k==='overview'&&!['popularity','tracks','tracks-roadmap','licences','marketing','marketing-scaling','money','money-forecast','rates'].includes(h)&&!h.startsWith('track-')))}
+ for(const a of document.querySelectorAll('#nav a')){const k=a.getAttribute('href').slice(1);a.classList.toggle('on',k===h||(k==='marketing'&&(h==='marketing-scaling'||h==='marketing-interests'))||(k==='tracks'&&h==='tracks-roadmap')||(k==='money'&&h==='money-forecast')||(k==='tracks'&&h.startsWith('track-'))||(k==='overview'&&!['popularity','tracks','tracks-roadmap','licences','marketing','marketing-scaling','marketing-interests','money','money-forecast','rates'].includes(h)&&!h.startsWith('track-')))}
  for(const b of document.querySelectorAll('#curSeg button'))b.classList.toggle('on',b.dataset.cur===cur);
  if(ro){ro.disconnect();ro=null}
  const fps=document.getElementById('fpchart');const fcs=document.getElementById('fchart');if(fps&&fcs){ro=new ResizeObserver(()=>{fcChart(fcs);fpChart(fps)});ro.observe(fcs);ro.observe(fps)}else if(fcs){ro=new ResizeObserver(()=>fcChart(fcs));ro.observe(fcs)}
