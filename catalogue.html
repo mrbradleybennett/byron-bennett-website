@@ -556,16 +556,16 @@ const campHead=(showTrack,sortable)=>{const h=(k,l,num)=>sortable?`<th${num?' cl
 /* interest targeting recommendations (from the 3 Dec 2026 analysis of six release campaigns; see claude/meta-audience-benchmarks.md) */
 const IA={camps:[['8:55',0.332],['Thunder & Rain',0.283],['Oh Caroline',0.398],['Animal',0.486],['Stay Friends',0.649],['Just Wait',1.134]],
  cats:[['Broad',[-4,-2,-2,-7,20,78],'4 of 6',-0.4],['Indie pop',[-1,-6,-1,6,null,2],'3 of 5',-0.3],['Pop music',[3,7,null,null,-4,4],'1 of 4',0.9],['Music',[null,3,4,null,null,null],'0 of 2',3.5],['Indie folk',[null,null,2,null,null,-2],'1 of 2',0.2],['Folk music',[null,null,null,null,null,-10],'1 of 1',-10],['Dream pop',[null,null,-1,null,null,null],'1 of 1',-1],['Country pop',[null,null,null,0,null,null],'0 of 1',0]],
- rec:[['Always run','Broad (no interest)','No limit','−0.4% · 6 campaigns','Best on all four strong songs (under A$0.50 a result); lost on the two weak ones.'],
+ rec:[['Acoustic & folk-pop songs','Folk music','54.0M','−10% · 1 campaign','Best single result (Just Wait), and big enough to take real budget.'],
+  ['Always run','Broad (no interest)','No limit','−0.4% · 6 campaigns','Best on all four strong songs (under A$0.50 a result); lost on the two weak ones.'],
   ['Always run','Indie pop','87.7M','−0.3% · 5 campaigns','Joint best overall and the closest fit to Byron\'s sound; best category on Thunder & Rain.'],
-  ['Test next','Alternative hip hop','143.3M','Not tested','Biggest gap: Byron is half alt-rap but no rap audience has been targeted. "Mac miller no blue text" was Oh Caroline\'s best ad. Big enough to take a full ad set.'],
-  ['Trials only','Singer songwriters','1.0M','Not tested','The Ed Sheeran side, but only 1.0M people: too small for a main campaign ad set (Intellijend allows one interest per ad set, so it can\'t be stacked). Use it in a trial only.'],
-  ['Acoustic songs','Folk music','54.0M','−10% · 1 campaign','Best single result (Just Wait), and big enough to take real budget.'],
   ['Folk-pop songs (4th slot)','Indie folk','9.8M','+0.2% · 2 campaigns','About even, never bad. Closest match to folk pop + indie pop songs (e.g. Find Me) and big enough for its own ad set (over 5M).'],
+  ['Test next','Alternative hip hop','143.3M','Not tested','Biggest gap: Byron is half alt-rap but no rap audience has been targeted. "Mac miller no blue text" was Oh Caroline\'s best ad. Use on songs with rap verses.'],
   ['Chilled songs','Lo-fi music','26.8M','Not tested','Fits the slower, mellow tracks.'],
-  ['Dreamier songs','Dream pop','2.9M','−1% · 1 campaign','Small audience (2.9M): fine in a trial; in a main campaign the same people would see the ads too often.'],
-  ['Country-leaning songs','Country pop','1.7M','0% · 1 campaign (Animal)','For 8:55-style tracks. Small audience (1.7M): fine in a trial; too small for a main campaign ad set.'],
   ['Guitar-driven songs','Pop punk','27.0M','Not tested','Only for the energetic tracks.']],
+ trial:[['Dreamier songs','Dream pop','2.9M','−1% · 1 campaign','Was about even on Oh Caroline.'],
+  ['Country-leaning songs','Country pop','1.7M','0% · 1 campaign (Animal)','For 8:55-style tracks.'],
+  ['Storytelling & acoustic songs','Singer songwriters','1.0M','Not tested','The Ed Sheeran side; the smallest audience on the list.']],
  stop:[['Music','—','+3.5% · 2 campaigns','Dearer than average both times it ran.'],
   ['Pop music','1.2B','+0.9% · 4 campaigns','Barely narrower than Broad and weaker (beat average in 1 of 4).'],
   ['Popular music','646.8M','Not tested','A separate "additional interest", likely a near-copy of Pop music.'],
@@ -573,9 +573,12 @@ const IA={camps:[['8:55',0.332],['Thunder & Rain',0.283],['Oh Caroline',0.398],[
 function vInterests(){
  const pc=v=>v===null?'—':(v>0?'+':v<0?'−':'')+Math.abs(v)+'%';
  const role=r=>/^Always/.test(r)?'ok':/^Test/.test(r)?'act':'';
- return`<section class="band"><div class="wrap"><h2>Recommended interests</h2><div class="scroll"><table><thead><tr><th>Role</th><th>Interest</th><th class="num">Audience</th><th>Result so far</th><th>Why</th></tr></thead><tbody>
- ${IA.rec.map(r=>`<tr><td><span class="tag ${role(r[0])}">${esc(r[0])}</span></td><td><b>${esc(r[1])}</b></td><td class="num">${esc(r[2])}</td><td class="small">${esc(r[3])}</td><td class="small">${esc(r[4])}</td></tr>`).join('')}</tbody></table></div>
- <p class="small">Result so far = spend-weighted cost per result against each campaign's average (negative = cheaper). Check audience sizes in Meta when setting up; aim for at least 5–10M people.</p></div></section>
+ return`<section class="band"><div class="wrap"><h2>Recommended interests</h2><div class="scroll"><table><thead><tr><th class="num">#</th><th>Role</th><th>Interest</th><th class="num">Audience</th><th>Result so far</th><th>Why</th></tr></thead><tbody>
+ ${IA.rec.map((r,ri)=>`<tr><td class="num">${ri+1}</td><td><span class="tag ${role(r[0])}">${esc(r[0])}</span></td><td><b>${esc(r[1])}</b></td><td class="num">${esc(r[2])}</td><td class="small">${esc(r[3])}</td><td class="small">${esc(r[4])}</td></tr>`).join('')}</tbody></table></div>
+ <p class="small">Ranked best to worst by result so far (spend-weighted cost per result against each campaign's average; negative = cheaper), then untested interests. Folk music's −10% comes from one campaign; Broad and Indie pop are the most proven. Check audience sizes in Meta when setting up; aim for at least 5–10M people.</p></div></section>
+ <section class="band"><div class="wrap"><h2>Trials only (audiences under 5M)</h2><div class="scroll"><table><thead><tr><th>Use for</th><th>Interest</th><th class="num">Audience</th><th>Result so far</th><th>Why</th></tr></thead><tbody>
+ ${IA.trial.map(r=>`<tr><td><span class="tag">${esc(r[0])}</span></td><td><b>${esc(r[1])}</b></td><td class="num">${esc(r[2])}</td><td class="small">${esc(r[3])}</td><td class="small">${esc(r[4])}</td></tr>`).join('')}</tbody></table></div>
+ <p class="small">Fine in a A$79–119 trial. In a main campaign (about A$1,000 an ad set) the same people would see the ads too often and costs would climb, and Intellijend can't stack interests to make them bigger.</p></div></section>
  <section class="band"><div class="wrap"><h2>Stop using</h2><div class="scroll"><table><thead><tr><th>Interest</th><th class="num">Audience</th><th>Result so far</th><th>Why</th></tr></thead><tbody>
  ${IA.stop.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td class="num">${esc(r[1])}</td><td class="small">${esc(r[2])}</td><td class="small">${esc(r[3])}</td></tr>`).join('')}</tbody></table></div></div></section>
  <section class="band"><div class="wrap"><h2>How to run the tests</h2><ol style="max-width:80ch;line-height:1.7">
