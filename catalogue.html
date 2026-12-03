@@ -97,7 +97,7 @@ body.rmdragging{cursor:grabbing;user-select:none}
 .tierline.t0 td{color:var(--good);background:light-dark(#e3f3ea,#14281d)}
 .tierline.t1 td{color:light-dark(#9a6a00,#e8b54a);background:light-dark(#fbf1d9,#2e2512)}
 .tierline.t2 td{color:var(--acc);background:light-dark(#fdecdf,#3a2216)}
-.tag.warn{background:light-dark(#fdecdf,#3a2216);color:var(--acc)}.actline td{border-top:0;padding-top:0;padding-bottom:14px;font-size:14px}.actline td .small{font-size:14px;color:var(--fg,inherit)}.tag.act{background:#f5c518;color:#1a1a1a;font-weight:700;letter-spacing:.04em}.tag.ok{background:light-dark(#e3f3ea,#14281d);color:var(--good)}
+.tag.warn{background:light-dark(#fdecdf,#3a2216);color:var(--acc)}.actline td{border-top:0;padding-top:0;padding-bottom:14px;font-size:14px}.actline td .small{font-size:14px;color:var(--fg,inherit)}.grp td{padding-top:22px;font-size:16px;font-weight:700;border-bottom:1px solid var(--line,#333)}.grp td.small,.grp td.num{font-weight:600}.tag.stop{background:#e5484d;color:#fff;font-weight:700;letter-spacing:.04em}.tag.act{background:#f5c518;color:#1a1a1a;font-weight:700;letter-spacing:.04em}.tag.ok{background:light-dark(#e3f3ea,#14281d);color:var(--good)}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px}
 .card{border:1px solid var(--line);border-radius:10px;padding:16px;background:var(--bg)}
 .splits{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:16px 0 0;font-size:15px}.splits dt{color:var(--mut)}.splits dd{margin:0}
@@ -541,7 +541,7 @@ function fwRows(){const sc=S.scaling;if(!sc||!sc.rows)return[];const base=has(sc
  const pct=has(sc.stepPct)?+sc.stepPct:has(sc.stepEUR)?+sc.stepEUR/base*100:10,step=base*pct/100;
  return sc.rows.map((r,i)=>{const eur=base+step*i,sEur=i?step:0,aud=x=>Math.round(x*R().eurAud),usd=x=>Math.round(x*R().eurAud/R().usdAud);
   return{...r,stepPct:pct,budgetEUR:eur,scaleEUR:sEur,accEUR:step*i,budgetAUD:aud(eur),scaleAUD:aud(sEur),budgetUSD:usd(eur),scaleUSD:usd(sEur)}})}
-function tierFor(cpc){const rows=FWR;if(!cpc||!rows.length)return null;let hit=null;for(const r of rows)if(cpc<=+r.cpcAUD+1e-9)hit=r;return hit}
+function tierFor(cpc){const rows=FWR;if(!cpc||!rows.length)return null;const c=Math.round(cpc*100)/100;let hit=null;for(const r of rows)if(c<=+r.cpcAUD+1e-9)hit=r;return hit} /* CPC compared at the nearest cent, as displayed */
 const tierLbl=r=>!r?'Above base target':r.week?'Week '+r.week+' target':'Base target';
 const cents=aud=>money(aud,1);
 function campRows(list,showTrack){
@@ -576,28 +576,32 @@ function vMarketing(){
  const nm=c=>c.name.replace(/^\[intellijend\]\s*byron-bennett\s*-\s*/i,'');
  const wk=r=>r?(r.week?'week '+r.week:'base'):'';
  const actC=cs.filter(c=>/active/i.test(c.status||'')).sort((a,b)=>(a.trackId||'').localeCompare(b.trackId||'')||(b.start||'').localeCompare(a.start||''));
- const advice=c=>{const cpc=cpcOf(c),tr=tierFor(cpc),bud=cBud(c),b0=FWR[0];
-  if(!FWR.length||!cpc)return{rec:'—',act:false,txt:''};
-  if(cType(c)==='Trial')return{rec:tr?money(+tr.budgetAUD):'—',act:false,txt:'',noLine:true};
-  if(!tr&&cpc>0.5)return{rec:'—',act:'STOP',txt:`CPC is above A$0.50 (Tier C): stop the campaign and keep the remaining ${money(Math.max(0,bud-cAUD(c)))}`};
-  if(!tr)return{rec:'No more',act:'HOLD',txt:`CPC is above the ${cents(+b0.cpcAUD)} base target but under A$0.50: don't add budget; let it finish (${money(Math.max(0,bud-cAUD(c)))} left). A follow-up needs saves per listener of 10% or more.`};
+ const advice=c=>{const cpc=cpcOf(c),tr=tierFor(cpc),bud=cBud(c),b0=FWR[0],left=Math.max(0,bud-cAUD(c));
+  if(!FWR.length||!cpc)return{rec:'—',act:'',txt:'No clicks yet.'};
+  if(!tr)return{rec:'Stop',act:'STOP',txt:`${nm(c)} is at ${cents(cpc)}, above the ${cents(+b0.cpcAUD)} base target: stop it and keep the ${money(left)} left in its budget.`};
   const rec=+tr.budgetAUD;
-  if(bud<rec-1)return{rec:money(rec),act:true,txt:`Meets the ${wk(tr)} target (${cents(+tr.cpcAUD)}): raise the budget to ${money(rec)} (+${money(rec-bud)})`};
-  return{rec:money(rec),act:false,txt:`Budget is at or above the ${wk(tr)} level: keep going while CPC holds ${cents(+tr.cpcAUD)} or less`}};
- const actRows=actC.map(c=>{const cpc=cpcOf(c),tr=tierFor(cpc),a=advice(c),pct=cBud(c)?Math.round(cAUD(c)/cBud(c)*100):0;
-  return`<tr><td>${esc(nm(c))}</td><td>${c.trackId?`<a href="#track-${esc(c.trackId)}">${esc(tname(c.trackId))}</a>`:'—'}</td><td>${esc(cType(c))}</td><td style="white-space:nowrap">${D(c.start)} – ${D(c.end)}</td>
+  if(bud<rec-1)return{rec:money(rec),act:'ACTION',txt:`${nm(c)} is at ${cents(cpc)}, meeting the ${wk(tr)} target (${cents(+tr.cpcAUD)}): raise its budget from ${money(bud)} to ${money(rec)} (+${money(rec-bud)}).`};
+  return{rec:money(rec),act:'',txt:`${nm(c)} is at ${cents(cpc)} and its budget is at or above the ${wk(tr)} level: keep going while CPC holds ${cents(+tr.cpcAUD)} or less.`}};
+ const campTr=c=>{const cpc=cpcOf(c),tr=tierFor(cpc),pct=cBud(c)?Math.round(cAUD(c)/cBud(c)*100):0;
+  return`<tr><td>${esc(nm(c))}</td><td>${esc(cType(c))}</td><td style="white-space:nowrap">${D(c.start)} – ${D(c.end)}</td>
   <td class="num">${money(cAUD(c))}</td><td class="num">${money(cBud(c))}<br><span class="small">${pct}% spent</span></td><td class="num">${N(+c.clicks||0)}</td>
-  <td class="num"><b>${cpc?cents(cpc):'—'}</b></td><td class="small">${cpc?esc(tierLbl(tr)):''}</td><td class="num"><b>${a.rec}</b></td></tr>
-  ${a.noLine?'':`<tr class="actline"><td colspan="10">${a.act?`<span class="tag ${a.act==='HOLD'?'warn':'act'}">${a.act===true?'ACTION':a.act}</span> `:''}<span class="small">${esc(a.txt)}</span></td></tr>`}`}).join('');
- /* recommended main campaign for tracks with an active trial and no release campaign yet */
- const recMain=tRows.filter(x=>x.tc&&!x.mc&&actC.some(c=>c.trackId===x.id&&cType(c)==='Trial')).map(x=>{
-  const proj=avgR!==null?x.tc*(1+avgR):x.tc,tr=tierFor(proj),b0=FWR[0],r=tr||b0;
-  return`<tr><td><b>${esc(x.t?x.t.title:x.id)} main campaign</b> <span class="small">(recommended)</span></td><td>${x.t?`<a href="#track-${esc(x.id)}">${esc(x.t.title)}</a>`:'—'}</td><td>Release</td><td class="small">Not started</td>
-  <td class="num">—</td><td class="num">—</td><td class="num">—</td>
-  <td class="num"><b>≈${cents(proj)}</b><br><span class="small">projected from ${cents(x.tc)} trial</span></td><td class="small">${esc(tierLbl(tr))}</td><td class="num"><b>${r?money(+r.budgetAUD):'—'}</b></td></tr>
-  <tr class="actline"><td colspan="10"><span class="tag act">ACTION</span> <span class="small">${tr?`Set the main campaign at ${money(+r.budgetAUD)} (${wk(tr)} level). Add the ${money(+(FWR[1]||b0).scaleAUD)} weekly step only while it holds ${cents(+tr.cpcAUD)} or less.`:`Projected CPC is above the ${cents(+b0.cpcAUD)} base target, so start at the base budget of ${money(+b0.budgetAUD)} with the best creatives only. Add the ${money(+(FWR[1]||b0).scaleAUD)} weekly step once it holds ${cents(+b0.cpcAUD)} or less.`} Projection = trial CPC plus the average ${avgR!==null?pctS(avgR):''} rise from trial to main.</span></td></tr>`}).join('');
- const actSec=actRows||recMain?`<section class="band"><div class="wrap"><h2>Active campaigns</h2><div class="scroll"><table><thead><tr><th>Campaign</th><th>Track</th><th>Type</th><th>Dates</th><th class="num">Spent</th><th class="num">Budget</th><th class="num">Link clicks</th><th class="num">Current CPC</th><th>Framework</th><th class="num">Scaling budget</th></tr></thead><tbody>${actRows}${recMain}</tbody></table></div>
- <p class="small">Scaling budget = the scaling framework's budget for the furthest week whose CPC target the current CPC meets (Marketing › Scaling). <b>ACTION</b> = the budget in Intellijend is below the framework budget for the current CPC. <b>HOLD</b> = CPC above the A$0.30 base target but at most A$0.50: add no budget and let the campaign finish. <b>STOP</b> = CPC above A$0.50 (Tier C).</p></div></section>`:'';
+  <td class="num"><b>${cpc?cents(cpc):'—'}</b></td><td class="small">${cpc?esc(tierLbl(tr)):''}</td><td class="num">${tr?money(+tr.budgetAUD):'—'}</td></tr>`};
+ /* one recommendation per track: the latest running non-trial campaign; or, with only trials running and no main campaign yet, the main campaign budget */
+ const actTracks=[...new Set(actC.map(c=>c.trackId||''))].sort((a,b)=>tname(a).localeCompare(tname(b)));
+ const actRows=actTracks.map(id=>{const list=actC.filter(c=>(c.trackId||'')===id),x=tRows.find(r=>r.id===id),b0=FWR[0],st=FWR[1]||b0;
+  const main=list.filter(c=>cType(c)!=='Trial').sort((a,b)=>(b.start||'').localeCompare(a.start||''))[0];
+  let rec,act,txt,extra='';
+  if(main){({rec,act,txt}=advice(main))}
+  else if(x&&x.tc&&!x.mc&&b0){const proj=avgR!==null?x.tc*(1+avgR):x.tc,tr=tierFor(proj),r=tr||b0;rec=money(+r.budgetAUD);act='ACTION';
+   txt=(tr?`Set the main campaign at ${money(+r.budgetAUD)} (${wk(tr)} level); add the ${money(+st.scaleAUD)} weekly step only while it holds ${cents(+tr.cpcAUD)} or less.`:`Projected main campaign CPC is ≈${cents(proj)}, above the ${cents(+b0.cpcAUD)} base target: start the main campaign at the base budget of ${money(+b0.budgetAUD)} with the best creatives only, and add the ${money(+st.scaleAUD)} weekly step once it holds ${cents(+b0.cpcAUD)} or less.`)+` Projection = trial CPC ${cents(x.tc)} plus the average ${avgR!==null?pctS(avgR):''} rise from trial to main.`;
+   extra=`<tr><td><b>Main campaign</b> <span class="small">(recommended)</span></td><td>Release</td><td class="small">Not started</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num"><b>≈${cents(proj)}</b><br><span class="small">projected</span></td><td class="small">${esc(tierLbl(tr))}</td><td class="num"><b>${money(+r.budgetAUD)}</b></td></tr>`}
+  else{rec='—';act='';txt='Trials only: no recommendation until the trials finish.'}
+  const tag=act?`<span class="tag ${act==='STOP'?'stop':'act'}">${act}</span> `:'';
+  return`<tr class="grp"><td colspan="7">${id?`<a href="#track-${esc(id)}">${esc(tname(id))}</a>`:'No track'}</td><td class="small" colspan="1">Recommended budget</td><td class="num">${rec}</td></tr>
+  ${list.map(campTr).join('')}${extra}
+  <tr class="actline"><td colspan="9">${tag}<span class="small">${esc(txt)}</span></td></tr>`}).join('');
+ const actSec=actRows?`<section class="band"><div class="wrap"><h2>Active campaigns</h2><div class="scroll"><table><thead><tr><th>Campaign</th><th>Type</th><th>Dates</th><th class="num">Spent</th><th class="num">Budget</th><th class="num">Link clicks</th><th class="num">Current CPC</th><th>Framework</th><th class="num">Scaling budget</th></tr></thead><tbody>${actRows}</tbody></table></div>
+ <p class="small">Grouped by track, with one recommendation per track. Scaling budget = the scaling framework's budget for the furthest week whose CPC target the CPC meets, comparing CPC to the nearest cent (Marketing › Scaling). <b>ACTION</b> = raise the budget to the framework level (or, for a track with only trials running, the budget to set for its main campaign). <b>STOP</b> = CPC above the A$0.30 base target.</p></div></section>`:'';
  const tTable=tRows.map(x=>`<tr><td>${x.t?`<a href="#track-${esc(x.id)}">${esc(x.t.title)}</a>`:'—'}</td><td class="num">${x.n}</td><td class="num">${money(x.sp)}</td><td class="num">${N(x.cl)}</td><td class="num"><b>${x.cpc?cents(x.cpc):'—'}</b></td><td class="num">${x.tc?cents(x.tc):'—'}</td><td class="num">${x.mc?cents(x.mc):x.tc&&avgR!==null?`<span class="small" title="Trial CPC plus the average rise of ${pctS(avgR)}"><i>≈${cents(x.tc*(1+avgR))} projected</i></span>`:'—'}</td><td class="num">${x.rise!==null?pctS(x.rise):'—'}</td><td class="num">${x.streams&&x.sp?cents(x.sp/x.streams*1000):'—'}</td><td class="num">${x.ledg?money(x.ledg):'—'}</td><td class="num ${Math.abs(x.sp-x.ledg)>50?'neg':''}">${x.ledg?money(x.sp-x.ledg):'—'}</td></tr>`).join('');
  const tiers=((sc&&sc.tiers)||[]).map(t=>/^base/i.test(t.name)&&FWR.length?{...t,eur:+FWR[0].budgetEUR}:t); /* the base campaign tier is the framework's base budget */
  const lvl=eur=>{const rows=FWR;if(!rows.length)return null;let best=rows[0];for(const r of rows)if(Math.abs(+r.budgetEUR-eur)<Math.abs(+best.budgetEUR-eur))best=r;return best};
