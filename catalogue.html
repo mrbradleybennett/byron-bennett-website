@@ -283,9 +283,9 @@ const tags=a=>a.map(([k,v])=>`<span class="tag ${k}">${esc(v)}</span>`).join('')
 
 /* ---------- needs attention ---------- */
 const SEV=['critical','high','medium','low'],SEVL={critical:'Critical',high:'High',medium:'Medium',low:'Low',all:'All'};
-let attnF='all';try{attnF=localStorage.getItem('bbattn')||'all'}catch(e){}
+let ATT={ov:'all',lic:'all'};try{ATT={...ATT,...JSON.parse(localStorage.getItem('bbattn2')||'{}')}}catch(e){}
 const daysTo=d=>Math.round((new Date(d+'T00:00:00')-new Date(today()+'T00:00:00'))/864e5);
-function attnItems(rs){const out=[],add=(sev,t,txt)=>out.push({sev,t,txt});
+function attnItems(rs){const out=[],add=(sev,t,txt,k='lic')=>out.push({sev,t,txt,k});
  for(const r of rs){const t=r.t,ls=licOf(t.id);
   if(!ls.length)add('critical',t,'Released with no licence on file');
   for(const l of ls){if(l.status==='superseded')continue;
@@ -294,20 +294,21 @@ function attnItems(rs){const out=[],add=(sev,t,txt)=>out.push({sev,t,txt});
     const txt=`${pname(l)} cap ${M(cap)} · ${u}% used now · forecast ${M(f[1])} likely, up to ${M(f[2])}`;
     if(used>=1||(used>=.8&&f[1]>=cap))add('critical',t,txt);else if(f[1]>cap)add('high',t,txt);else if(f[2]>cap)add('medium',t,txt);else if(used>=.5)add('low',t,txt)}
    if(/^\d{4}-\d\d-\d\d$/.test(l.cancelEnds||'')&&l.cancelEnds>=today()){const d=daysTo(l.cancelEnds);if(d<=60)add(d<=14?'high':'medium',t,`${pname(l)} can cancel until ${D(l.cancelEnds)} (${d} day${d===1?'':'s'})`)}}
-  if(r.com)add('low',t,money(r.com)+' committed')}
+  if(ls.length&&ls.every(l=>l.status==='superseded'||l.exclusive!=='yes')&&ls.some(l=>l.status!=='superseded'&&l.status!=='pending'))add('low',t,'Non-exclusive licence only: the beat can be licensed to others');
+  if(r.com)add('low',t,money(r.com)+' committed','gen')}
  for(const t of S.tracks.filter(t=>t.status==='upcoming')){const d=t.release?daysTo(t.release):null,ls=licOf(t.id).filter(l=>l.status!=='superseded');
-  if(d!=null&&d<0)add('high',t,'Release date '+D(t.release)+' has passed: release it or move it');
+  if(d!=null&&d<0)add('high',t,'Release date '+D(t.release)+' has passed: release it or move it','gen');
   else if(!ls.length)add(d!=null&&d<=14?'critical':d!=null&&d<=45?'high':'medium',t,'No licence yet · releases '+D(t.release)+(d!=null?' ('+d+' days)':''));
   else{for(const l of ls)if(l.status==='pending')add(d!=null&&d<=14?'high':'medium',t,(l.type||'Licence')+' pending · releases '+D(t.release));
-   add('low',t,'Releases '+D(t.release)+(d!=null?' ('+d+' days)':''))}
-  const c=roll(t).com;if(c)add('low',t,money(c)+' committed')}
+   add('low',t,'Releases '+D(t.release)+(d!=null?' ('+d+' days)':''),'gen')}
+  const c=roll(t).com;if(c)add('low',t,money(c)+' committed','gen')}
  return out.sort((a,b)=>SEV.indexOf(a.sev)-SEV.indexOf(b.sev)||(a.t.release||'').localeCompare(b.t.release||''))}
-function attnSection(all){if(!all.length)return'';const n=k=>k==='all'?all.length:all.filter(x=>x.sev===k).length;
- const f=attnF==='all'||n(attnF)?attnF:'all',list=f==='all'?all:all.filter(x=>x.sev===f);
- return`<section class="band"><div class="wrap"><h2>Needs attention</h2>
- <div class="agrid" role="group" aria-label="Filter by priority">${[...SEV,'all'].map(k=>`<button class="s-${k} ${f===k?'on':''}" data-attn="${k}" aria-pressed="${f===k}"><b>${n(k)}</b><span>${SEVL[k]}</span></button>`).join('')}</div>
+function attnSection(all){if(!all.length)return'';return`<section class="band"><div class="wrap"><h2>Needs attention</h2>${attnPanel(all,'ov')}</div></section>`}
+function attnPanel(all,key){const n=k=>k==='all'?all.length:all.filter(x=>x.sev===k).length;
+ const f=ATT[key]==='all'||n(ATT[key])?ATT[key]:'all',list=f==='all'?all:all.filter(x=>x.sev===f);
+ return`<div class="agrid" role="group" aria-label="Filter by priority">${[...SEV,'all'].map(k=>`<button class="s-${k} ${f===k?'on':''}" data-attn="${key}:${k}" aria-pressed="${f===k}"><b>${n(k)}</b><span>${SEVL[k]}</span></button>`).join('')}</div>
  <ul class="att">${list.map(x=>`<li><span class="sev s-${x.sev}">${SEVL[x.sev]}</span><a href="#track-${esc(x.t.id)}">${esc(x.t.title)}</a> — ${esc(x.txt)}</li>`).join('')}</ul>
- <p class="small" style="margin-top:10px">Critical: released without a licence, a stream cap already passed (or 80%+ used and the likely forecast passes it), or a release within 14 days with no licence. High: likely forecast passes a cap, pending licence, cancellation window closing within 14 days, missed release date, or a release within 45 days with no licence. Medium: only the high-case forecast passes a cap, or a cancellation window within 60 days. Low: committed costs, upcoming releases, caps half used.</p></div></section>`}
+ <p class="small" style="margin-top:10px">Critical: released without a licence, a stream cap already passed (or 80%+ used and the likely forecast passes it), or a release within 14 days with no licence. High: likely forecast passes a cap, pending licence on a released track, cancellation window closing within 14 days, missed release date, or a release within 45 days with no licence. Medium: only the high-case forecast passes a cap, a cancellation window within 60 days, a pending licence or no licence on a later release. Low: ${key==='lic'?'caps half used, non-exclusive licences only':'committed costs, upcoming releases, caps half used, non-exclusive licences only'}.</p>`}
 
 /* ---------- views ---------- */
 function vOverview(){
@@ -620,6 +621,7 @@ function vLicences(){
  const rows=items.map(i=>i.html).join('');
  const lh=(k,l,cls)=>`<th${cls?` class="${cls}"`:''} aria-sort="${lSort.k===k?(lSort.d>0?'ascending':'descending'):'none'}"><button class="sortbtn" data-lsort="${k}">${l}${lSort.k===k?(lSort.d>0?' ▲':' ▼'):''}</button></th>`;
  return`<section class="band"><div class="wrap"><div class="head"><div><h1>Licences &amp; splits</h1><p class="sub">Every beat licence, producer and remix agreement, with each track's master and publishing splits and the usage limits that apply.</p></div>${E?'<button class="pri" data-act="lic-new">Add licence</button>':''}</div>
+ ${(()=>{const la=attnItems(S.tracks.filter(t=>t.status!=='unreleased').map(roll).filter(r=>r.s)).filter(x=>x.k==='lic');return la.length?`<h2 style="margin-top:8px">Licensing: needs attention</h2>${attnPanel(la,'lic')}<h2 style="margin-top:28px">All licences</h2>`:''})()}
  <div class="scroll"><table class="stack"><thead><tr>${lh('title','Track')}${lh('unl','Unlimited','mark')}${lh('exc','Exclusive','mark')}${lh('producer','Beat &amp; producer')}${lh('type','Licence')}${lh('limits','Limits')}${lh('master','Master split')}${lh('publishing','Publishing')}${lh('cancel','Cancel window')}${lh('fee','Fee','num')}${lh('files','Files','num')}</tr></thead><tbody>${rows}</tbody></table></div>
  <p class="small">Superseded licences are hidden here; they stay on each track's page.</p></div></section>`}
 let mFilter='',dkPending=null;
@@ -995,7 +997,7 @@ document.addEventListener('click',e=>{
   FC.scen=k;saveFC();render();return}
  const pmc=e.target.closest('[data-pmonth]');if(pmc){e.preventDefault();pMonth=pMonth===pmc.dataset.pmonth?'':pmc.dataset.pmonth;render();return}
  const cso=e.target.closest('[data-csort]');if(cso){const k=cso.dataset.csort;const d0=['spent','budget','clicks','start'].includes(k)?-1:1;cSort=cSort.k!==k?{k,d:d0}:cSort.d===d0?{k,d:-d0}:{k:'',d:1};try{localStorage.setItem('bbcsort',JSON.stringify(cSort))}catch(x){}render();return}
- const af=e.target.closest('[data-attn]');if(af){attnF=af.dataset.attn;try{localStorage.setItem('bbattn',attnF)}catch(x){}render();return}
+ const af=e.target.closest('[data-attn]');if(af){const [k,v]=af.dataset.attn.split(':');ATT[k]=v;try{localStorage.setItem('bbattn2',JSON.stringify(ATT))}catch(x){}render();return}
  const ps=e.target.closest('[data-psort]');if(ps){const k=ps.dataset.psort;const d0=['title'].includes(k)?1:-1;pSort=pSort.k!==k?{k,d:d0}:pSort.d===d0?{k,d:-d0}:{k:'',d:1};try{localStorage.setItem('bbpsort',JSON.stringify(pSort))}catch(x){}render();return}
  const so=e.target.closest('[data-tsort]');if(so){const k=so.dataset.tsort;const d0=['streams','lifetime','licences','release'].includes(k)?-1:1;tSort=tSort.k!==k?{k,d:d0}:tSort.d===d0?{k,d:-d0}:{k:'',d:1};try{localStorage.setItem('bbtsort',JSON.stringify(tSort))}catch(x){}render();return}
  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;if(!ACT[a])return;if(b.tagName==='A')e.preventDefault();
