@@ -341,11 +341,19 @@ function vOverview(tab){tab=tab==='fc'?'fc':'sum';
  </div></section>
  ${revSection()}
  <section class="band"><div class="wrap"><h2>Streams so far and still to come</h2><div class="rows">${bars}</div>
- <div class="legend"><span><i style="background:var(--good)"></i>In profit now</span><span><i style="background:var(--acc)"></i>In loss now</span><span><i style="background:light-dark(#b9e2c9,#1f4a33)"></i>Still to come: projected profit</span><span><i style="background:light-dark(#f6c6c2,#5a2522)"></i>Still to come: projected loss</span><span><i style="background:var(--ink);height:2px;vertical-align:3px"></i>Low–high lifetime range</span></div><p class="small" style="margin-top:6px">The streams-to-date part shows whether the track has paid back its costs yet (Profit to date). The still-to-come part shows whether it is projected to by the end of its life (Lifetime profit). Both figures are in Profit and loss by track on the <a href="#overview">Summary</a> tab. Hover a bar for both amounts.</p></div></section>
-`;
+ <div class="legend"><span><i style="background:var(--good)"></i>In profit now</span><span><i style="background:var(--acc)"></i>In loss now</span><span><i style="background:light-dark(#b9e2c9,#1f4a33)"></i>Still to come: projected profit</span><span><i style="background:light-dark(#f6c6c2,#5a2522)"></i>Still to come: projected loss</span><span><i style="background:var(--ink);height:2px;vertical-align:3px"></i>Low–high lifetime range</span></div><p class="small" style="margin-top:6px">The streams-to-date part shows whether the track has paid back its costs yet (Profit to date). The still-to-come part shows whether it is projected to by the end of its life (Lifetime profit). Both figures are in Profit and loss by track below. Hover a bar for both amounts.</p></div></section>
+
+ <section class="band"><div class="wrap"><h2>Profit and loss by track</h2><div class="scroll"><table>
+ <thead><tr>${pth('title','Track')}${pth('release','Released')}${pth('streams','Streams',1)}${pth('day','Per day',1)}${pth('lifetime','Lifetime',1)}${pth('earned','Earned',1)}${pth('rate','Per 1M streams',1)}${pth('paid','Costs paid',1)}${pth('profit','Profit to date',1)}${pth('fprofit','Lifetime profit',1)}</tr></thead>
+ <tbody>${rows}
+ ${genRev||gen.length?`<tr><td>Catalogue-wide costs &amp; revenue</td><td></td><td></td><td></td><td></td><td class="num">${genRev?money(genRev):'—'}</td><td></td><td class="num">${money(genPaid)}</td><td class="num neg">${money(-genPaid)}</td><td class="num neg">${money(-genPaid-genCom)}</td></tr>`:''}
+ <tr class="tot"><td>Total</td><td></td><td class="num">${N(tot('streams'))}</td><td class="num">${N(tot('day'))}</td><td class="num">${M(L[1])}</td><td class="num">${money(est+genRev)}</td><td class="num">${cr?'US$'+N(cr):''}</td><td class="num">${money(allPaid)}</td><td class="num">${money(est+genRev-allPaid)}</td><td class="num">${money(fRev+genRev-allPaid-allCom)}</td></tr>
+ </tbody></table></div>
+ <p class="small">“Earned” uses actual DistroKid earnings for the months DistroKid has reported, plus streams × the per-1M rate for streams it hasn't reported yet. “Per 1M streams” is what each track actually earns from DistroKid (all stores) per 1M Spotify streams, over the months DistroKid has reported Spotify for it, and it drives each track's forecast; otherwise the catalogue's actual rate scaled to Byron's master share, or the setting on the Rates page. DistroKid withdrawals are cash transfers and aren't counted. Lifetime profit takes off committed costs too.</p></div></section>
+ `;
  return`<section class="band"><div class="wrap">${ovSub('sum')}
  <h1>Catalogue summary</h1>
- <p class="sub">${rs.length} tracks with stream data, as of the latest snapshot (${D(last)}). Forecasts are on the <a href="#overview-forecast">Track forecast</a> tab.</p>
+ <p class="sub">${rs.length} tracks with stream data, as of the latest snapshot (${D(last)}). Forecasts and profit and loss by track are on the <a href="#overview-forecast">Track forecast</a> tab.</p>
  <div class="kpis">
  <div class="kpi"><b>${M(tot('streams'))}</b><span>Streams to date</span></div>
  <div class="kpi"><b>${N(tot('day'))}</b><span>Streams a day now</span></div>
@@ -354,14 +362,7 @@ function vOverview(tab){tab=tab==='fc'?'fc':'sum';
  <div class="kpi"><b class="${est+genRev-allPaid<0?'neg':'pos'}">${money(est+genRev-allPaid)}</b><span>Profit to date</span></div>
  <div class="kpi"><b class="${fRev+genRev-allPaid-allCom<0?'neg':'pos'}">${money(fRev+genRev-allPaid-allCom)}</b><span>Lifetime profit, likely</span></div>
  </div></div></section>
- <section class="band"><div class="wrap"><h2>Profit and loss by track</h2><div class="scroll"><table>
- <thead><tr>${pth('title','Track')}${pth('release','Released')}${pth('streams','Streams',1)}${pth('day','Per day',1)}${pth('lifetime','Lifetime',1)}${pth('earned','Earned',1)}${pth('rate','Per 1M streams',1)}${pth('paid','Costs paid',1)}${pth('profit','Profit to date',1)}${pth('fprofit','Lifetime profit',1)}</tr></thead>
- <tbody>${rows}
- ${genRev||gen.length?`<tr><td>Catalogue-wide costs &amp; revenue</td><td></td><td></td><td></td><td></td><td class="num">${genRev?money(genRev):'—'}</td><td></td><td class="num">${money(genPaid)}</td><td class="num neg">${money(-genPaid)}</td><td class="num neg">${money(-genPaid-genCom)}</td></tr>`:''}
- <tr class="tot"><td>Total</td><td></td><td class="num">${N(tot('streams'))}</td><td class="num">${N(tot('day'))}</td><td class="num">${M(L[1])}</td><td class="num">${money(est+genRev)}</td><td class="num">${cr?'US$'+N(cr):''}</td><td class="num">${money(allPaid)}</td><td class="num">${money(est+genRev-allPaid)}</td><td class="num">${money(fRev+genRev-allPaid-allCom)}</td></tr>
- </tbody></table></div>
- <p class="small">“Earned” uses actual DistroKid earnings for the months DistroKid has reported, plus streams × the per-1M rate for streams it hasn't reported yet. “Per 1M streams” is what each track actually earns from DistroKid (all stores) per 1M Spotify streams, over the months DistroKid has reported Spotify for it, and it drives each track's forecast; otherwise the catalogue's actual rate scaled to Byron's master share, or the setting on the Rates page. DistroKid withdrawals are cash transfers and aren't counted. Lifetime profit takes off committed costs too.</p></div></section>
- ${attnSection(attnAll)}`}
+${attnSection(attnAll)}`}
 
 function emptyCat(){return`<section class="band"><div class="wrap"><h1>No tracks yet</h1><p class="sub">Add a track to start the catalogue.</p>${S.canEdit?'<div class="acts"><button class="pri" data-act="track-new">Add track</button></div>':''}</div></section>`}
 
