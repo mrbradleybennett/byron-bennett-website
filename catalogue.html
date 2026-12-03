@@ -529,7 +529,8 @@ function ledger(items,kind,showTrack){
 let lSort={k:'',d:1};try{lSort={...lSort,...JSON.parse(localStorage.getItem('bblsort')||'{}')}}catch(e){}
 
 /* ---------- digital marketing (Intellijend / Meta) ---------- */
-let cSort={k:'',d:1};try{cSort={...cSort,...JSON.parse(localStorage.getItem('bbcsort')||'{}')}}catch(e){}
+let cSort={k:'',d:1};let mtSort={k:'',d:1};try{mtSort={...mtSort,...JSON.parse(localStorage.getItem('bbmtsort')||'{}')}}catch(e){}
+try{cSort={...cSort,...JSON.parse(localStorage.getItem('bbcsort')||'{}')}}catch(e){}
 const cAUD=c=>toAUD(+c.spent||0,c.currency||'AUD'),cBud=c=>toAUD(+c.budget||0,c.currency||'AUD');
 const cpcOf=c=>+c.clicks?cAUD(c)/+c.clicks:0;
 const cType=c=>c.type||(/trial/i.test(c.name)?'Trial':/a\/?b\s*test/i.test(c.name)?'A/B test':/follow/i.test(c.name)?'Follow-up':'Release');
@@ -563,6 +564,9 @@ function vMarketing(){
    const grp=f=>{const g=l.filter(f),s=g.reduce((a,c)=>a+cAUD(c),0),k=g.reduce((a,c)=>a+(+c.clicks||0),0);return k?s/k:0};
    const tc=grp(c=>cType(c)==='Trial'),mc=grp(c=>cType(c)==='Release');
    return{id,t,sp,cl,cpc:cl?sp/cl:0,ledg,streams:r?r.streams:0,n:l.length,tc,mc,rise:tc&&mc?mc/tc-1:null}}).sort((a,b)=>b.sp-a.sp);
+ const TK={track:x=>(x.t?x.t.title:'').toLowerCase(),n:x=>x.n,sp:x=>x.sp,cl:x=>x.cl,cpc:x=>x.cpc||Infinity,tc:x=>x.tc||Infinity,mc:x=>x.mc||Infinity,rise:x=>x.rise===null?Infinity:x.rise,per:x=>x.streams&&x.sp?x.sp/x.streams*1000:Infinity,ledg:x=>x.ledg||0,diff:x=>x.ledg?x.sp-x.ledg:-Infinity};
+ if(mtSort.k&&TK[mtSort.k]){const key=TK[mtSort.k];tRows.sort((a,b)=>{const x=key(a),y=key(b);return(x<y?-1:x>y?1:0)*mtSort.d||b.sp-a.sp})}
+ const th=(k,l,num)=>`<th${num?' class="num"':''} aria-sort="${mtSort.k===k?(mtSort.d>0?'ascending':'descending'):'none'}"><button class="sortbtn" data-mtsort="${k}">${l}${mtSort.k===k?(mtSort.d>0?' ▲':' ▼'):''}</button></th>`;
  /* trial vs main (release) campaign CPC: tracks with both */
  const both=tRows.filter(x=>x.rise!==null),avg=a=>a.length?a.reduce((p,v)=>p+v,0)/a.length:0;
  const avgT=avg(both.map(x=>x.tc)),avgM=avg(both.map(x=>x.mc)),avgR=both.length?avg(both.map(x=>x.rise)):null;
@@ -604,12 +608,12 @@ function vMarketing(){
  <div class="kpis"><div class="kpi"><b>${money(spent)}</b><span>Spent across ${cs.length} campaigns</span></div>
  <div class="kpi"><b>${N(clicks)}</b><span>Link clicks</span></div>
  <div class="kpi"><b>${clicks?cents(spent/clicks):'—'}</b><span>Blended CPC</span></div>
- <div class="kpi"><b>${best?cents(cpcOf(best)):'—'}</b><span>Best CPC${best?' · '+esc(best.name.replace(/^\[intellijend\]\s*byron-bennett\s*-\s*/i,'')):''}</span></div>
  ${avgR!==null?`<div class="kpi"><b>${cents(avgT)}</b><span>Average trial CPC · ${both.length} tracks with a trial and a main campaign</span></div>
  <div class="kpi"><b>${cents(avgM)}</b><span>Average main campaign CPC · same ${both.length} tracks</span></div>
- <div class="kpi"><b>${pctS(avgR)}</b><span>Average rise in CPC, trial → main (average of each track's rise)</span></div>`:''}
- <div class="kpi"><b>${act.length}</b><span>Active now${act.length?' · '+money(act.reduce((a,c)=>a+cBud(c)-cAUD(c),0))+' budget left':''}</span></div></div></div></section>
- <section class="band"><div class="wrap"><h2>By track</h2><div class="scroll"><table><thead><tr><th>Track</th><th class="num">Campaigns</th><th class="num">Spent</th><th class="num">Link clicks</th><th class="num">CPC</th><th class="num">Trial CPC</th><th class="num">Main campaign CPC</th><th class="num">Trial → main</th><th class="num">Ad spend per 1K Spotify streams to date</th><th class="num">Meta ad charges (bank)</th><th class="num">Difference</th></tr></thead><tbody>${tTable}</tbody></table></div>
+ <div class="kpi"><b>${pctS(avgR)}</b><span>Average rise in CPC, trial → main (average of each track's rise)</span></div>
+ <div class="kpi"><b>+${cents(avgM-avgT)}</b><span>Increase from trial · average extra cost per click in the main campaign</span></div>`:''}
+</div></div></section>
+ <section class="band"><div class="wrap"><h2>By track</h2><div class="scroll"><table><thead><tr>${th('track','Track')}${th('n','Campaigns',1)}${th('sp','Spent',1)}${th('cl','Link clicks',1)}${th('cpc','CPC',1)}${th('tc','Trial CPC',1)}${th('mc','Main campaign CPC',1)}${th('rise','Trial → main',1)}${th('per','Ad spend per 1K Spotify streams to date',1)}${th('ledg','Meta ad charges (bank)',1)}${th('diff','Difference',1)}</tr></thead><tbody>${tTable}</tbody></table></div>
  <p class="small">Trial CPC and main campaign CPC = spend ÷ link clicks across that track's Trial and Release campaigns (A/B tests and follow-ups are left out). Trial → main = how much more each click cost in the main campaign. For a track with a trial but no main campaign yet, the main campaign CPC is projected as its trial CPC plus the average rise.</p>
  <p class="small">"Meta ad charges (bank)" are the Facebook charges on the Macquarie and Wise accounts, allocated to tracks by which campaigns were running that day. They are what the P&amp;L counts; Facebook bills in arrears, so the split by track is approximate.</p></div></section>
  <section class="band"><div class="wrap"><h2>Campaigns</h2>${cs.length?`<div class="scroll"><table>${campHead(true,true)}<tbody>${campRows(cs,true)}
@@ -1016,6 +1020,7 @@ document.addEventListener('click',e=>{
   if(k[0]==='g'){restoreMkt();FC.gS=v;FC.gR=v}else{if(+FC.mkt>0)FC.mktSaved=+FC.mkt;FC.mkt=0;FC.gS=-v;FC.gR=-v}
   FC.scen=k;saveFC();render();return}
  const pmc=e.target.closest('[data-pmonth]');if(pmc){e.preventDefault();pMonth=pMonth===pmc.dataset.pmonth?'':pmc.dataset.pmonth;render();return}
+ const tso=e.target.closest('[data-mtsort]');if(tso){const k=tso.dataset.mtsort;const d0=['track','cpc','tc','mc','rise','per'].includes(k)?1:-1;mtSort=mtSort.k!==k?{k,d:d0}:mtSort.d===d0?{k,d:-d0}:{k:'',d:1};try{localStorage.setItem('bbmtsort',JSON.stringify(mtSort))}catch(x){}render();return}
  const cso=e.target.closest('[data-csort]');if(cso){const k=cso.dataset.csort;const d0=['spent','budget','clicks','start'].includes(k)?-1:1;cSort=cSort.k!==k?{k,d:d0}:cSort.d===d0?{k,d:-d0}:{k:'',d:1};try{localStorage.setItem('bbcsort',JSON.stringify(cSort))}catch(x){}render();return}
  const af=e.target.closest('[data-attn]');if(af){const [k,v]=af.dataset.attn.split(':');ATT[k]=v;try{localStorage.setItem('bbattn2',JSON.stringify(ATT))}catch(x){}render();return}
  const ps=e.target.closest('[data-psort]');if(ps){const k=ps.dataset.psort;const d0=['title'].includes(k)?1:-1;pSort=pSort.k!==k?{k,d:d0}:pSort.d===d0?{k,d:-d0}:{k:'',d:1};try{localStorage.setItem('bbpsort',JSON.stringify(pSort))}catch(x){}render();return}
