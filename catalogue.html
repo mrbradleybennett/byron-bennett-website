@@ -560,8 +560,14 @@ function vMarketing(){
  const byT={};for(const c of S.campaigns){const k=c.trackId||'';(byT[k]=byT[k]||[]).push(c)}
  const tRows=Object.entries(byT).map(([id,l])=>{const sp=l.reduce((a,c)=>a+cAUD(c),0),cl=l.reduce((a,c)=>a+(+c.clicks||0),0);
    const t=S.tracks.find(x=>x.id===id),ledg=sumAUD(S.costs.filter(c=>c.trackId===id&&c.status!=='superseded'&&(/meta|facebk|facebook/i.test(c.description||'')||/Meta ad charge/.test(c.note||''))));const r=t?roll(t):null;
-   return{id,t,sp,cl,cpc:cl?sp/cl:0,ledg,streams:r?r.streams:0,n:l.length}}).sort((a,b)=>b.sp-a.sp);
- const tTable=tRows.map(x=>`<tr><td>${x.t?`<a href="#track-${esc(x.id)}">${esc(x.t.title)}</a>`:'—'}</td><td class="num">${x.n}</td><td class="num">${money(x.sp)}</td><td class="num">${N(x.cl)}</td><td class="num"><b>${x.cpc?cents(x.cpc):'—'}</b></td><td class="num">${x.streams&&x.sp?cents(x.sp/x.streams*1000):'—'}</td><td class="num">${x.ledg?money(x.ledg):'—'}</td><td class="num ${Math.abs(x.sp-x.ledg)>50?'neg':''}">${x.ledg?money(x.sp-x.ledg):'—'}</td></tr>`).join('');
+   const grp=f=>{const g=l.filter(f),s=g.reduce((a,c)=>a+cAUD(c),0),k=g.reduce((a,c)=>a+(+c.clicks||0),0);return k?s/k:0};
+   const tc=grp(c=>cType(c)==='Trial'),mc=grp(c=>cType(c)==='Release');
+   return{id,t,sp,cl,cpc:cl?sp/cl:0,ledg,streams:r?r.streams:0,n:l.length,tc,mc,rise:tc&&mc?mc/tc-1:null}}).sort((a,b)=>b.sp-a.sp);
+ /* trial vs main (release) campaign CPC: tracks with both */
+ const both=tRows.filter(x=>x.rise!==null),avg=a=>a.length?a.reduce((p,v)=>p+v,0)/a.length:0;
+ const avgT=avg(both.map(x=>x.tc)),avgM=avg(both.map(x=>x.mc)),avgR=both.length?avg(both.map(x=>x.rise)):null;
+ const pctS=v=>(v>=0?'+':'−')+Math.abs(Math.round(v*100))+'%';
+ const tTable=tRows.map(x=>`<tr><td>${x.t?`<a href="#track-${esc(x.id)}">${esc(x.t.title)}</a>`:'—'}</td><td class="num">${x.n}</td><td class="num">${money(x.sp)}</td><td class="num">${N(x.cl)}</td><td class="num"><b>${x.cpc?cents(x.cpc):'—'}</b></td><td class="num">${x.tc?cents(x.tc):'—'}</td><td class="num">${x.mc?cents(x.mc):x.tc&&avgR!==null?`<span class="small" title="Trial CPC plus the average rise of ${pctS(avgR)}"><i>≈${cents(x.tc*(1+avgR))} projected</i></span>`:'—'}</td><td class="num">${x.rise!==null?pctS(x.rise):'—'}</td><td class="num">${x.streams&&x.sp?cents(x.sp/x.streams*1000):'—'}</td><td class="num">${x.ledg?money(x.ledg):'—'}</td><td class="num ${Math.abs(x.sp-x.ledg)>50?'neg':''}">${x.ledg?money(x.sp-x.ledg):'—'}</td></tr>`).join('');
  const tiers=((sc&&sc.tiers)||[]).map(t=>/^base/i.test(t.name)&&FWR.length?{...t,eur:+FWR[0].budgetEUR}:t); /* the base campaign tier is the framework's base budget */
  const lvl=eur=>{const rows=FWR;if(!rows.length)return null;let best=rows[0];for(const r of rows)if(Math.abs(+r.budgetEUR-eur)<Math.abs(+best.budgetEUR-eur))best=r;return best};
  const cpcCur=r=>cur==='USD'?'US$'+(+r.cpcUSD).toFixed(2):cur==='EUR'?'€'+(+r.cpcEUR).toFixed(2):'A$'+(+r.cpcAUD).toFixed(2);
@@ -599,8 +605,12 @@ function vMarketing(){
  <div class="kpi"><b>${N(clicks)}</b><span>Link clicks</span></div>
  <div class="kpi"><b>${clicks?cents(spent/clicks):'—'}</b><span>Blended CPC</span></div>
  <div class="kpi"><b>${best?cents(cpcOf(best)):'—'}</b><span>Best CPC${best?' · '+esc(best.name.replace(/^\[intellijend\]\s*byron-bennett\s*-\s*/i,'')):''}</span></div>
+ ${avgR!==null?`<div class="kpi"><b>${cents(avgT)}</b><span>Average trial CPC · ${both.length} tracks with a trial and a main campaign</span></div>
+ <div class="kpi"><b>${cents(avgM)}</b><span>Average main campaign CPC · same ${both.length} tracks</span></div>
+ <div class="kpi"><b>${pctS(avgR)}</b><span>Average rise in CPC, trial → main (average of each track's rise)</span></div>`:''}
  <div class="kpi"><b>${act.length}</b><span>Active now${act.length?' · '+money(act.reduce((a,c)=>a+cBud(c)-cAUD(c),0))+' budget left':''}</span></div></div></div></section>
- <section class="band"><div class="wrap"><h2>By track</h2><div class="scroll"><table><thead><tr><th>Track</th><th class="num">Campaigns</th><th class="num">Spent</th><th class="num">Link clicks</th><th class="num">CPC</th><th class="num">Ad spend per 1K Spotify streams to date</th><th class="num">Meta ad charges (bank)</th><th class="num">Difference</th></tr></thead><tbody>${tTable}</tbody></table></div>
+ <section class="band"><div class="wrap"><h2>By track</h2><div class="scroll"><table><thead><tr><th>Track</th><th class="num">Campaigns</th><th class="num">Spent</th><th class="num">Link clicks</th><th class="num">CPC</th><th class="num">Trial CPC</th><th class="num">Main campaign CPC</th><th class="num">Trial → main</th><th class="num">Ad spend per 1K Spotify streams to date</th><th class="num">Meta ad charges (bank)</th><th class="num">Difference</th></tr></thead><tbody>${tTable}</tbody></table></div>
+ <p class="small">Trial CPC and main campaign CPC = spend ÷ link clicks across that track's Trial and Release campaigns (A/B tests and follow-ups are left out). Trial → main = how much more each click cost in the main campaign. For a track with a trial but no main campaign yet, the main campaign CPC is projected as its trial CPC plus the average rise.</p>
  <p class="small">"Meta ad charges (bank)" are the Facebook charges on the Macquarie and Wise accounts, allocated to tracks by which campaigns were running that day. They are what the P&amp;L counts; Facebook bills in arrears, so the split by track is approximate.</p></div></section>
  <section class="band"><div class="wrap"><h2>Campaigns</h2>${cs.length?`<div class="scroll"><table>${campHead(true,true)}<tbody>${campRows(cs,true)}
  <tr class="tot"><td>Total</td><td></td><td></td><td></td><td></td><td class="num">${money(spent)}</td><td class="num">${money(cs.reduce((a,c)=>a+cBud(c),0))}</td><td class="num">${N(clicks)}</td><td class="num">${clicks?cents(spent/clicks):''}</td><td></td></tr></tbody></table></div>`:'<p class="empty">No campaigns yet.</p>'}
