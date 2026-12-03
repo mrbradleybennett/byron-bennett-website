@@ -217,7 +217,7 @@ function popSection(){
  const E=S.canEdit,art=popOf('artist'),la=art[art.length-1],pa=art[art.length-2];
  const ts=S.tracks.filter(t=>t.status==='released').sort(byRel);
  const rows=ts.map(t=>{const p=popOf(t.id);return{t,l:p[p.length-1],p:p[p.length-2]}}).filter(x=>x.l).sort((a,b)=>+b.l.popularity-+a.l.popularity);
- if(!la&&!rows.length&&!E)return`<section class="band"><div class="wrap">${ovSub(true)}<h1>Spotify popularity</h1><p class="empty">No popularity readings yet.</p></div></section>`;
+ if(!la&&!rows.length&&!E)return`<section class="band"><div class="wrap">${ovSub('pop')}<h1>Spotify popularity</h1><p class="empty">No popularity readings yet.</p></div></section>`;
  const ch=(l,p)=>{if(!l||!p)return'—';const d=+l.popularity-+p.popularity;return d>0?`<span class="pos">+${d}</span>`:d<0?`<span class="neg">${d}</span>`:'0'};
  let spark='';if(art.length>1){const v=art.map(a=>+a.popularity),lo=Math.min(...v)-2,hi=Math.max(...v)+2,W=320,H=60;const pt=v.map((y,i)=>`${(i/(v.length-1)*W).toFixed(1)},${(H-(y-lo)/(hi-lo||1)*H).toFixed(1)}`).join(' ');
   spark=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:320px;height:60px;margin-top:10px" role="img" aria-label="Artist popularity over time"><polyline points="${pt}" fill="none" stroke="var(--acc)" stroke-width="2"/></svg>`}
@@ -226,7 +226,7 @@ function popSection(){
   <tr><td><b>Artist (Byron Bennett)</b></td><td><input type="number" min="0" max="100" step="1" name="p__artist" aria-label="Artist popularity"></td></tr>
   ${ts.map(t=>`<tr><td>${esc(t.title)}</td><td><input type="number" min="0" max="100" step="1" name="p__${esc(t.id)}" aria-label="${esc(t.title)} popularity"></td></tr>`).join('')}
   </tbody></table></div><div class="acts"><button class="pri" type="submit">Save popularity</button></div></form></details>`:'';
- return`<section class="band"><div class="wrap">${ovSub(true)}<h1>Spotify popularity</h1><p class="sub">Spotify's 0–100 score, driven mostly by recent streams. Record it weekly, ideally once before and once after each release.</p>
+ return`<section class="band"><div class="wrap">${ovSub('pop')}<h1>Spotify popularity</h1><p class="sub">Spotify's 0–100 score, driven mostly by recent streams. Record it weekly, ideally once before and once after each release.</p>
  <div class="kpis tight"><div class="kpi"><b>${la?N(la.popularity):'—'}</b><span>Artist popularity${la?' ('+D(la.date)+')':''}</span></div>
  <div class="kpi"><b>${ch(la,pa)}</b><span>Change since ${pa?D(pa.date):'last reading'}</span></div>
  <div class="kpi"><b>${art.length}</b><span>Readings recorded</span></div></div>${spark}
@@ -311,7 +311,7 @@ function attnPanel(all,key){const n=k=>k==='all'?all.length:all.filter(x=>x.sev=
  <p class="small" style="margin-top:10px">Critical: released without a licence, a stream cap already passed (or 80%+ used and the likely forecast passes it), or a release within 14 days with no licence. High: likely forecast passes a cap, pending licence on a released track, cancellation window closing within 14 days, missed release date, or a release within 45 days with no licence. Medium: only the high-case forecast passes a cap, a cancellation window within 60 days, a pending licence or no licence on a later release. Low: ${key==='lic'?'caps half used, non-exclusive licences only':'committed costs, upcoming releases, caps half used, non-exclusive licences only'}.</p>`}
 
 /* ---------- views ---------- */
-function vOverview(){
+function vOverview(tab){tab=tab==='fc'?'fc':'sum';
  const ts=S.tracks.filter(t=>t.status!=='unreleased');if(!S.tracks.length)return emptyCat();
  const rs=ts.map(roll).filter(r=>r.s).sort((a,b)=>(b.f?b.f[1]:0)-(a.f?a.f[1]:0));
  const tot=k=>rs.reduce((a,r)=>a+(typeof k==='function'?k(r):r[k]),0);
@@ -335,9 +335,17 @@ function vOverview(){
   <td class="num">${money(r.est)}${r.actual?`<br><span class="small">${money(r.actual)} actual</span>`:''}</td><td class="num">US$${N(r.rate.usd)}<br><span class="small">${esc(r.rate.kind)}</span></td><td class="num">${money(r.paid)}</td>
   <td class="num ${r.profit<0?'neg':'pos'}">${money(r.profit)}</td><td class="num ${r.fProfit<0?'neg':'pos'}">${money(r.fProfit)}</td></tr>`).join('');
   const attnAll=attnItems(rs);
- return`<section class="band"><div class="wrap">${ovSub(false)}
+ if(tab==='fc')return`<section class="band"><div class="wrap">${ovSub('fc')}
  <h1>${M(L[1])} lifetime streams forecast across ${rs.length} tracks</h1>
  <p class="sub">Likely case from the latest snapshot (${D(last)}), range ${M(L[0])}–${M(L[2])}. ${cr?`Each track is projected at its own actual DistroKid earnings per 1M Spotify streams. Tracks DistroKid hasn't paid Spotify for yet use the catalogue actual, US$${N(cr)} per 1M at a full master share, scaled to Byron's share.`:`Estimates use US$${N(R().ratePerM)} per 1M streams until actuals are in, after the share of each master Byron doesn't own, before publishing.${dkRate?` DistroKid reports so far pay US$${N(dkRate)} per 1M plays across all stores.`:''}`}</p>
+ </div></section>
+ ${revSection()}
+ <section class="band"><div class="wrap"><h2>Streams so far and still to come</h2><div class="rows">${bars}</div>
+ <div class="legend"><span><i style="background:var(--good)"></i>In profit now</span><span><i style="background:var(--acc)"></i>In loss now</span><span><i style="background:light-dark(#b9e2c9,#1f4a33)"></i>Still to come: projected profit</span><span><i style="background:light-dark(#f6c6c2,#5a2522)"></i>Still to come: projected loss</span><span><i style="background:var(--ink);height:2px;vertical-align:3px"></i>Low–high lifetime range</span></div><p class="small" style="margin-top:6px">The streams-to-date part shows whether the track has paid back its costs yet (Profit to date). The still-to-come part shows whether it is projected to by the end of its life (Lifetime profit). Both figures are in Profit and loss by track on the <a href="#overview">Summary</a> tab. Hover a bar for both amounts.</p></div></section>
+`;
+ return`<section class="band"><div class="wrap">${ovSub('sum')}
+ <h1>Catalogue summary</h1>
+ <p class="sub">${rs.length} tracks with stream data, as of the latest snapshot (${D(last)}). Forecasts are on the <a href="#overview-forecast">Track forecast</a> tab.</p>
  <div class="kpis">
  <div class="kpi"><b>${M(tot('streams'))}</b><span>Streams to date</span></div>
  <div class="kpi"><b>${N(tot('day'))}</b><span>Streams a day now</span></div>
@@ -346,9 +354,6 @@ function vOverview(){
  <div class="kpi"><b class="${est+genRev-allPaid<0?'neg':'pos'}">${money(est+genRev-allPaid)}</b><span>Profit to date</span></div>
  <div class="kpi"><b class="${fRev+genRev-allPaid-allCom<0?'neg':'pos'}">${money(fRev+genRev-allPaid-allCom)}</b><span>Lifetime profit, likely</span></div>
  </div></div></section>
- ${revSection()}
- <section class="band"><div class="wrap"><h2>Streams so far and still to come</h2><div class="rows">${bars}</div>
- <div class="legend"><span><i style="background:var(--good)"></i>In profit now</span><span><i style="background:var(--acc)"></i>In loss now</span><span><i style="background:light-dark(#b9e2c9,#1f4a33)"></i>Still to come: projected profit</span><span><i style="background:light-dark(#f6c6c2,#5a2522)"></i>Still to come: projected loss</span><span><i style="background:var(--ink);height:2px;vertical-align:3px"></i>Low–high lifetime range</span></div><p class="small" style="margin-top:6px">The streams-to-date part shows whether the track has paid back its costs yet (Profit to date column below). The still-to-come part shows whether it is projected to by the end of its life (Lifetime profit column). Hover a bar for both amounts.</p></div></section>
  <section class="band"><div class="wrap"><h2>Profit and loss by track</h2><div class="scroll"><table>
  <thead><tr>${pth('title','Track')}${pth('release','Released')}${pth('streams','Streams',1)}${pth('day','Per day',1)}${pth('lifetime','Lifetime',1)}${pth('earned','Earned',1)}${pth('rate','Per 1M streams',1)}${pth('paid','Costs paid',1)}${pth('profit','Profit to date',1)}${pth('fprofit','Lifetime profit',1)}</tr></thead>
  <tbody>${rows}
@@ -378,7 +383,7 @@ function licCell(t,r){const act=licOf(t.id).filter(l=>l.status!=='superseded');
  return act.map(l=>{const lim=limFor(l,t,r);return`<div style="margin-bottom:4px">${l.status==='pending'?'':`<span class="tag ${licTone(l,t,r)}">${esc(l.type||'Licence')}</span>`}${tags(lim)}</div>`}).join('')}
 
 /* ---------- tracks › roadmap ---------- */
-const ovSub=p=>`<div class="subnav" role="tablist"><a role="tab" href="#overview" class="${p?'':'on'}" aria-selected="${!p}">Summary</a><a role="tab" href="#overview-popularity" class="${p?'on':''}" aria-selected="${p}">Popularity</a></div>`;
+const ovSub=k=>`<div class="subnav" role="tablist">${[['sum','#overview','Summary'],['fc','#overview-forecast','Track forecast'],['pop','#overview-popularity','Popularity']].map(([id,h,l])=>`<a role="tab" href="${h}" class="${k===id?'on':''}" aria-selected="${k===id}">${l}</a>`).join('')}</div>`;
 const tracksSub=rm=>`<div class="subnav" role="tablist"><a role="tab" href="#tracks" class="${rm?'':'on'}" aria-selected="${!rm}">List</a><a role="tab" href="#tracks-roadmap" class="${rm?'on':''}" aria-selected="${rm}">Roadmap</a></div>`;
 let RM={back:3,ahead:15,show:{produced:true,demo:true,idea:true,other:true}};try{RM={...RM,...JSON.parse(localStorage.getItem('bbrm')||'{}')}}catch(e){}
 const saveRM=()=>{try{localStorage.setItem('bbrm',JSON.stringify(RM))}catch(e){}};
@@ -874,7 +879,7 @@ function draw(){
  FWR=fwRows();
  let html;
  if(h.startsWith('track-'))html=vTrack(h.slice(6));
- else html=({tracks:vTracks,'tracks-roadmap':vRoadmap,licences:vLicences,marketing:vMarketing,'marketing-scaling':vMarketing,money:vMoney,'money-forecast':vForecast,rates:vRates,'overview-popularity':vPopularity}[h]||vOverview)();
+ else html=({tracks:vTracks,'tracks-roadmap':vRoadmap,licences:vLicences,marketing:vMarketing,'marketing-scaling':vMarketing,money:vMoney,'money-forecast':vForecast,rates:vRates,'overview-popularity':vPopularity,'overview-forecast':()=>vOverview('fc')}[h]||vOverview)();
  const y=window.scrollY,same=draw.last===h;draw.last=h;
  document.getElementById('main').innerHTML=html;
  if(same)window.scrollTo(0,y);
