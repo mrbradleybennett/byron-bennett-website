@@ -643,8 +643,8 @@ function vMarketing(){
   let rec,act,txt,extra='';
   if(main){({rec,act,txt}=advice(main))}
   else if(x&&x.tc&&!x.mc&&b0){
-   /* top 5 creatives across the track's running trials (creatives: [{name,spent,results}] on each trial campaign); falls back to the trials' overall CPC */
-   const crs=list.filter(c=>cType(c)==='Trial').flatMap(c=>(c.creatives||[]).map(k=>({...k,cpr:+k.results?+k.spent/+k.results:Infinity}))).filter(k=>isFinite(k.cpr)).sort((a,b)=>a.cpr-b.cpr);
+   /* top 5 creatives across all the track's trials (running or paused) (creatives: [{name,spent,results}] on each trial campaign); falls back to the trials' overall CPC */
+   const crs=S.campaigns.filter(c=>(c.trackId||'')===id&&cType(c)==='Trial').flatMap(c=>(c.creatives||[]).map(k=>({...k,cpr:+k.results?+k.spent/+k.results:Infinity}))).filter(k=>isFinite(k.cpr)).sort((a,b)=>a.cpr-b.cpr);
    const top=crs.slice(0,5),useTop=top.length>=3,baseCpc=useTop?top.reduce((a,k)=>a+ +k.spent,0)/top.reduce((a,k)=>a+ +k.results,0):x.tc;
    const proj=avgR!==null?baseCpc*(1+avgR):baseCpc,tr=tierFor(proj),ti=tr?FWR.indexOf(tr):-1,r=ti>0?FWR[ti-1]:b0,nAds=5;
    rec=money(+r.budgetAUD);act='ACTION';
