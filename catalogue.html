@@ -643,18 +643,21 @@ function vMarketing(){
   let rec,act,txt,txtH='',extra='';
   if(main){({rec,act,txt}=advice(main))}
   else if(x&&x.tc&&!x.mc&&b0){
-   /* top 5 creatives across all the track's trials (running or paused) (creatives: [{name,spent,results}] on each trial campaign); falls back to the trials' overall CPC */
-   const crs=S.campaigns.filter(c=>(c.trackId||'')===id&&cType(c)==='Trial').flatMap(c=>(c.creatives||[]).map(k=>({...k,trial:nm(c),cpr:+k.results?+k.spent/+k.results:Infinity}))).filter(k=>isFinite(k.cpr)).sort((a,b)=>a.cpr-b.cpr);
-   const top=crs.slice(0,5),useTop=top.length>=3,baseCpc=useTop?top.reduce((a,k)=>a+ +k.spent,0)/top.reduce((a,k)=>a+ +k.results,0):x.tc;
+   /* creative mix across all the track's trials (running or paused): creatives [{name,spent,results,copies}] on each trial campaign.
+      copies = how many ads of that creative go into the main campaign (default: top 5 = 1, rest 0). Mix CPC assumes equal spend per ad: Σcopies ÷ Σ(copies ÷ CPC). */
+   const crs=S.campaigns.filter(c=>(c.trackId||'')===id&&cType(c)==='Trial').flatMap(c=>(c.creatives||[]).map((k,idx)=>({...k,trial:nm(c),campId:c.id,idx,cpr:+k.results?+k.spent/+k.results:Infinity}))).filter(k=>isFinite(k.cpr)).sort((a,b)=>a.cpr-b.cpr);
+   crs.forEach((k,i)=>{k.n=has(k.copies)&&k.copies!==''?Math.max(0,Math.round(+k.copies)||0):(i<5?1:0)});
+   const mix=crs.filter(k=>k.n>0),nMix=mix.reduce((a,k)=>a+k.n,0),useMix=crs.length>=3&&nMix>0;
+   const baseCpc=useMix?nMix/mix.reduce((a,k)=>a+k.n/k.cpr,0):x.tc;
    const proj=avgR!==null?baseCpc*(1+avgR):baseCpc,tr=tierFor(proj),ti=tr?FWR.indexOf(tr):-1,r=tr||b0,nAds=5;
    rec=money(+r.budgetAUD);act='ACTION';
    const c3=v=>{const z=cur==='USD'?v/R().usdAud:cur==='EUR'?v/R().eurAud:v;return SYM[cur]+z.toFixed(3)};
-   const up=avgR!==null?avgR:0;
-   const rank=useTop?`<div style="margin:8px 0 10px"><b>Trial final creative ranking</b><table style="margin-top:6px"><thead><tr><th class="num">#</th><th>Creative</th><th>Trial</th><th class="num">Cost per result</th><th class="num">Spend</th><th class="num">Results</th><th></th></tr></thead><tbody>
-    ${crs.map((k,i)=>`<tr><td class="num">${i+1}</td><td>${i<5?'<b>':''}${esc(k.name)}${i<5?'</b>':''}</td><td class="small">${esc(k.trial)}</td><td class="num">${i<5?'<b>':''}${c3(k.cpr)}${i<5?'</b>':''}</td><td class="num">${money(+k.spent,1)}</td><td class="num">${N(+k.results)}</td><td>${i<5?'<span class="tag ok">Run</span>':'<span class="tag">Cut</span>'}</td></tr>`).join('')}</tbody></table></div>`:'';
-   const rows=[[useTop?`Top ${top.length} creatives, average CPC`:`Trials' average CPC`,c3(baseCpc)],[`Uplift, trial to main`,`${pctS(up)} (+${c3(baseCpc*up)})`],[`Projected main campaign CPC`,`${c3(proj)} <span class="small">→ ${tr?`meets the ${wk(tr)} target (${cents(+tr.cpcAUD)})`:`above the ${cents(+b0.cpcAUD)} base target, so base`}</span>`],[`Recommended budget`,`${money(+r.budgetAUD)} <span class="small">(${wk(r)} on the scaling framework) = ${money(+r.budgetAUD/nAds)} × ${nAds} ad sets; add ${money(+st.scaleAUD)} a week while it holds ${cents(+r.cpcAUD)} or less</span>`]];
-   txt='';txtH=`${rank}<table class="upl" style="max-width:760px"><tbody>${rows.map(([a,b])=>`<tr><td>${a}</td><td><b>${b}</b></td></tr>`).join('')}</tbody></table>`;
-   extra=`<tr><td><b>Main campaign</b> <span class="small">(recommended)</span></td><td>Release</td><td class="small">Not started</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num"><b>≈${cents(proj)}</b><br><span class="small">projected from ${useTop?'top '+top.length+' creatives':'trials'}</span></td><td class="small">${esc(tierLbl(tr))}</td><td class="num"><b>${money(+r.budgetAUD)}</b></td></tr>`}
+   const up=avgR!==null?avgR:0,E=S.canEdit;
+   const rank=crs.length>=3?`<div style="margin:8px 0 10px"><b>Trial final creative ranking</b> <span class="small">${E?'Set how many ads of each creative go into the main campaign; the figures below update straight away.':''}</span><table style="margin-top:6px"><thead><tr><th class="num">#</th><th>Creative</th><th>Trial</th><th class="num">Cost per result</th><th class="num">Spend</th><th class="num">Results</th><th class="num">Ads in main campaign</th><th></th></tr></thead><tbody>
+    ${crs.map((k,i)=>`<tr><td class="num">${i+1}</td><td>${k.n?'<b>':''}${esc(k.name)}${k.n?'</b>':''}</td><td class="small">${esc(k.trial)}</td><td class="num">${k.n?'<b>':''}${c3(k.cpr)}${k.n?'</b>':''}</td><td class="num">${money(+k.spent,1)}</td><td class="num">${N(+k.results)}</td><td class="num">${E?`<input type="number" min="0" max="20" step="1" value="${k.n}" data-mix="${esc(k.campId)}|${k.idx}" aria-label="Ads of ${esc(k.name)} in the main campaign" style="width:64px;text-align:right">`:k.n}</td><td>${k.n?`<span class="tag ok">Run${k.n>1?' ×'+k.n:''}</span>`:'<span class="tag">Cut</span>'}</td></tr>`).join('')}</tbody></table></div>`:'';
+   const rows=[[useMix?`Creative mix (${nMix} ads), weighted CPC`:`Trials' average CPC`,`${c3(baseCpc)}${useMix?` <span class="small">(${mix.map(k=>`${esc(k.name)}${k.n>1?' ×'+k.n:''}`).join(' · ')}; equal spend per ad)</span>`:''}`],[`Uplift, trial to main`,`${pctS(up)} (+${c3(baseCpc*up)})`],[`Projected main campaign CPC`,`${c3(proj)} <span class="small">→ ${tr?`meets the ${wk(tr)} target (${cents(+tr.cpcAUD)})`:`above the ${cents(+b0.cpcAUD)} base target, so base`}</span>`],[`Recommended budget`,`${money(+r.budgetAUD)} <span class="small">(${wk(r)} on the scaling framework) = ${money(+r.budgetAUD/nAds)} × ${nAds} ad sets; add ${money(+st.scaleAUD)} a week while it holds ${cents(+r.cpcAUD)} or less</span>`]];
+   txt='';txtH=`${rank}<table class="upl" style="max-width:820px"><tbody>${rows.map(([a,b])=>`<tr><td>${a}</td><td><b>${b}</b></td></tr>`).join('')}</tbody></table>`;
+   extra=`<tr><td><b>Main campaign</b> <span class="small">(recommended)</span></td><td>Release</td><td class="small">Not started</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num"><b>≈${cents(proj)}</b><br><span class="small">projected from ${useMix?'creative mix':'trials'}</span></td><td class="small">${esc(tierLbl(tr))}</td><td class="num"><b>${money(+r.budgetAUD)}</b></td></tr>`}
   else{rec='—';act='';txt='Trials only: no recommendation until the trials finish.'}
   const tag=act?`<span class="tag ${act==='STOP'?'stop':/^RUN/.test(act)?'run':'act'}">${act}</span> `:'';
   return`<tr class="grp"><td colspan="8">${id?`<a href="#track-${esc(id)}">${esc(tname(id))}</a>`:'No track'}</td><td class="small" colspan="1">Recommended budget</td><td class="num">${rec}</td></tr>
@@ -1124,6 +1127,17 @@ document.addEventListener('click',e=>{
  ACT[a](b)});
 document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeM()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeM()});
+/* creative mix: ads of each trial creative in the main campaign (Active campaigns) */
+document.addEventListener('change',async e=>{const el=e.target;if(!el.dataset||!el.dataset.mix||!S.canEdit)return;
+ const [cid,ix]=el.dataset.mix.split('|');const c=S.campaigns.find(x=>x.id===cid);if(!c||!c.creatives)return;
+ const v=Math.max(0,Math.min(20,Math.round(+el.value)||0));const cr=c.creatives.map((k,i)=>i===+ix?{...k,copies:v}:k);
+ /* the first edit fixes every creative's count so the default top-5 rule stops applying */
+ const all=S.campaigns.filter(x=>x.trackId===c.trackId&&x.creatives);
+ const ranked=all.flatMap(x=>x.creatives.map((k,i)=>({x,i,cpr:+k.results?+k.spent/+k.results:Infinity}))).sort((a,b)=>a.cpr-b.cpr);
+ const fix=new Map();ranked.forEach((z,r)=>{const k=z.x.creatives[z.i];if(!(has(k.copies)&&k.copies!==''))fix.set(z.x.id+'|'+z.i,r<5?1:0)});
+ for(const x of all){const arr=(x.id===cid?cr:x.creatives).map((k,i)=>{const f=fix.get(x.id+'|'+i);return x.id===cid&&i===+ix?k:(f!==undefined?{...k,copies:f}:k)});x.creatives=arr;
+  try{await setDoc(dref('campaigns',x.id),{creatives:arr},{merge:true})}catch(err){toast('Save failed: '+err.message)}}
+ render()});
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.rmset){RM[e.target.dataset.rmset]=+e.target.value;saveRM();render();return}
  if(e.target.dataset&&e.target.dataset.rmshow){RM.show[e.target.dataset.rmshow]=e.target.checked;saveRM();render();return}
  if(e.target.dataset&&e.target.dataset.hb){HB=+e.target.value;try{localStorage.setItem('bbhb',String(HB))}catch(x){}render();return}
