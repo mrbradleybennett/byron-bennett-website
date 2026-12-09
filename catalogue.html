@@ -762,7 +762,7 @@ let PSEL=[];try{PSEL=JSON.parse(localStorage.getItem('bbpsel')||'[]')}catch(e){}
 const splitTop=s=>{const out=[];let d=0,c='';for(const ch of String(s||'')){if(ch==='(')d++;if(ch===')')d=Math.max(0,d-1);if((ch===','||ch===';')&&!d){out.push(c);c='';continue}c+=ch}out.push(c);return out.map(x=>x.trim()).filter(Boolean)};
 const ROLEW=/vocal|produc|mix|master|remix|engineer|record|arrang|beat|writ|guitar|keys|drum/i;
 const pkey=n=>n.toLowerCase().replace(/\s+/g,' ').trim();
-/* "Josh Florez (vocals), Ryan Delude (mix)" · "Jend (production, mix); vocals Josh Florez" */
+/* "Josh Florez (vocals), Ryan Dulude (mix)" · "Jend (production, mix); vocals Josh Florez" */
 function prodCredits(t){const out=[];
  for(let p of splitTop(t.producer)){let roles=[];
   const m=p.match(/^(vocals?|vocal production|mix(?:ed)?(?: by)?|master(?:ed)?(?: by)?|produced by|production by|remix(?:ed)?(?: by)?)\s+(.+)$/i);
