@@ -125,6 +125,7 @@ body.rmdragging{cursor:grabbing;user-select:none}
 label{display:grid;gap:4px;font-size:14px;font-weight:500}
 input,select,textarea{font:inherit;font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
 textarea{min-height:90px}
+.ppl{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 22px}.ppl button{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-weight:600;cursor:pointer}.ppl button:hover{border-color:var(--acc)}.ppl button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}.ppl button .small{color:inherit;opacity:.75;font-weight:500}
 .chk{display:flex;flex-wrap:wrap;gap:6px 14px}.chk label{display:flex;align-items:center;gap:6px;font-weight:400}.chk input{width:auto;min-height:0}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30}
@@ -750,10 +751,58 @@ function vLicences(){
  if(lSort.k){const emp=v=>v===''||v===0&&['fee','files'].includes(lSort.k);items.sort((a,b)=>{const x=a.keys[lSort.k],y=b.keys[lSort.k];if(emp(x)!==emp(y))return emp(x)?1:-1;return(x<y?-1:x>y?1:0)*lSort.d||a.t.title.localeCompare(b.t.title)})}
  const rows=items.map(i=>i.html).join('');
  const lh=(k,l,cls)=>`<th${cls?` class="${cls}"`:''} aria-sort="${lSort.k===k?(lSort.d>0?'ascending':'descending'):'none'}"><button class="sortbtn" data-lsort="${k}">${l}${lSort.k===k?(lSort.d>0?' ▲':' ▼'):''}</button></th>`;
- return`<section class="band"><div class="wrap"><div class="head"><div><h1>Licences &amp; splits</h1><p class="sub">Every beat licence, producer and remix agreement, with each track's master and publishing splits and the usage limits that apply.</p></div>${E?'<button class="pri" data-act="lic-new">Add licence</button>':''}</div>
+ return`<section class="band"><div class="wrap"><div class="head"><div><h1>Licences &amp; splits</h1><p class="sub">Every beat licence, producer and remix agreement, with each track's master and publishing splits and the usage limits that apply.</p></div>${E?'<button class="pri" data-act="lic-new">Add licence</button>':''}</div>${licSub(false)}
  ${(()=>{const la=attnItems(S.tracks.filter(t=>t.status!=='unreleased').map(roll).filter(r=>r.s)).filter(x=>x.k==='lic');return la.length?`<h2 style="margin-top:8px">Licensing: needs attention</h2>${attnPanel(la,'lic')}<h2 style="margin-top:28px">All licences</h2>`:''})()}
  <div class="scroll"><table class="stack"><thead><tr>${lh('title','Track')}${lh('unl','Unlimited','mark')}${lh('exc','Exclusive','mark')}${lh('producer','Beat &amp; producer')}${lh('type','Licence')}${lh('limits','Limits')}${lh('master','Master split')}${lh('publishing','Publishing')}${lh('cancel','Cancel window')}${lh('fee','Fee','num')}${lh('files','Files','num')}</tr></thead><tbody>${rows}</tbody></table></div>
  <p class="small">Superseded licences are hidden here; they stay on each track's page.</p></div></section>`}
+
+const licSub=pr=>`<div class="subnav" role="tablist"><a role="tab" href="#licences" class="${pr?'':'on'}" aria-selected="${!pr}">Licences</a><a role="tab" href="#licences-production" class="${pr?'on':''}" aria-selected="${pr}">Production</a></div>`;
+let PSEL=[];try{PSEL=JSON.parse(localStorage.getItem('bbpsel')||'[]')}catch(e){}
+/* split on commas/semicolons that sit outside brackets */
+const splitTop=s=>{const out=[];let d=0,c='';for(const ch of String(s||'')){if(ch==='(')d++;if(ch===')')d=Math.max(0,d-1);if((ch===','||ch===';')&&!d){out.push(c);c='';continue}c+=ch}out.push(c);return out.map(x=>x.trim()).filter(Boolean)};
+const ROLEW=/vocal|produc|mix|master|remix|engineer|record|arrang|beat|writ|guitar|keys|drum/i;
+const pkey=n=>n.toLowerCase().replace(/\s+/g,' ').trim();
+/* "Josh Florez (vocals), Ryan Delude (mix)" · "Jend (production, mix); vocals Josh Florez" */
+function prodCredits(t){const out=[];
+ for(let p of splitTop(t.producer)){let roles=[];
+  const m=p.match(/^(vocals?|vocal production|mix(?:ed)?(?: by)?|master(?:ed)?(?: by)?|produced by|production by|remix(?:ed)?(?: by)?)\s+(.+)$/i);
+  if(m){roles=[m[1].toLowerCase().replace(/(ed)? by$/,'').replace(/^produc$/,'production')];p=m[2]}
+  const pm=p.match(/^(.*?)\s*\(([^)]*)\)\s*$/);if(pm){p=pm[1];const inner=pm[2].split(',').map(x=>x.trim()).filter(Boolean);if(inner.length&&inner.every(x=>ROLEW.test(x)))roles=roles.concat(inner)}
+  p=p.trim();if(p)out.push({name:p,roles})}
+ return out}
+/* "In Bloom (Lewin Riddell)" · "Jonah Bru, with Derek Diaz (The44thfloor)" · "Jay Skeebs (…) with MPE RIGHTMIND Wave" */
+const beatNames=s=>splitTop(String(s||'').replace(/;/g,',')).flatMap(x=>x.split(/\s+with\s+/i)).map(x=>x.replace(/^with\s+/i,'').replace(/\s*\([^)]*\)/g,'').trim()).filter(Boolean);
+function people(){const P=new Map();
+ const get=n=>{const k=pkey(n);if(!P.has(k))P.set(k,{k,name:n,prod:new Map(),beat:new Map()});return P.get(k)};
+ for(const t of S.tracks){for(const c of prodCredits(t)){const e=get(c.name),r=e.prod.get(t.id)||new Set();c.roles.forEach(x=>r.add(x));e.prod.set(t.id,r)}}
+ for(const l of S.licences){if(l.kind==='Remix agreement')continue;
+  for(const n of beatNames(l.producer)){const e=get(n);
+   for(const id of l.trackIds||[]){if(!S.tracks.some(t=>t.id===id))continue;
+    if(l.kind==='Producer agreement'){const r=e.prod.get(id)||new Set();e.prod.set(id,r)}
+    else{const b=e.beat.get(id)||new Set();if(l.beat)b.add(l.beat);e.beat.set(id,b)}}}}
+ return[...P.values()]}
+function vProduction(){
+ const ps=people(),sel=new Set(PSEL.filter(k=>ps.some(p=>p.k===k)));
+ const GO=['released','upcoming','produced','demo','idea'],gi=t=>{const i=GO.indexOf(t.status);return i<0?GO.length:i};
+ const chip=(p,n,lab)=>`<button type="button" data-pp="${esc(p.k)}" aria-pressed="${sel.has(p.k)}">${esc(p.name)} <span class="small">${n} ${n===1?'track':'tracks'}</span></button>`;
+ const by=(a,b)=>b[1]-a[1]||a[0].name.localeCompare(b[0].name);
+ const prods=ps.filter(p=>p.prod.size).map(p=>[p,p.prod.size]).sort(by),beats=ps.filter(p=>p.beat.size).map(p=>[p,p.beat.size]).sort(by);
+ const chosen=ps.filter(p=>sel.has(p.k)),ids=new Set(chosen.flatMap(p=>[...p.prod.keys(),...p.beat.keys()]));
+ const ts=S.tracks.filter(t=>ids.has(t.id)).sort((a,b)=>gi(a)-gi(b)||(gi(a)===1?(a.release||'').localeCompare(b.release||''):byRel(a,b))||a.title.localeCompare(b.title));
+ const who=t=>chosen.map(p=>{const out=[];if(p.prod.has(t.id)){const r=[...p.prod.get(t.id)];out.push(r.length?r.join(', '):'production')}
+   if(p.beat.has(t.id)){const b=[...p.beat.get(t.id)];out.push('beat'+(b.length?' “'+b.join('”, “')+'”':''))}
+   return out.length?`<div><b>${esc(p.name)}</b> <span class="small">${esc(out.join(' · '))}</span></div>`:''}).join('');
+ const rows=ts.map(t=>{const r=roll(t);return`<tr><td><a href="#track-${esc(t.id)}">${esc(t.title)}</a></td><td>${esc(t.status||'')}</td><td>${D(t.release)}</td><td>${who(t)}</td><td class="num">${r.streams?N(r.streams):'—'}</td></tr>`}).join('');
+ const tot=ts.reduce((a,t)=>a+(roll(t).streams||0),0);
+ return`<section class="band"><div class="wrap"><div class="head"><div><h1>Licences &amp; splits</h1><p class="sub">Everyone who has produced, mixed or made a beat for Byron. Pick one or more people to see every track they worked on.</p></div></div>${licSub(true)}
+ <h2 style="margin-top:14px">Producers &amp; mix engineers</h2><p class="small">From each track's Producer field.</p>
+ <div class="ppl">${prods.map(([p,n])=>chip(p,n)).join('')||'<span class="small">No producers recorded yet.</span>'}</div>
+ <h2>Beatmakers</h2><p class="small">From the licensor on each beat licence.</p>
+ <div class="ppl">${beats.map(([p,n])=>chip(p,n)).join('')||'<span class="small">No beat licences yet.</span>'}</div>
+ ${chosen.length?`<div class="head" style="margin-top:8px"><h2>${ts.length} ${ts.length===1?'track':'tracks'} with ${esc(chosen.map(p=>p.name).join(', '))}</h2><button type="button" data-ppclear="1">Clear selection</button></div>
+ <table class="stack"><thead><tr><th>Track</th><th>Status</th><th>Released</th><th>Involvement</th><th class="num">Streams</th></tr></thead><tbody>${rows}</tbody></table>
+ ${tot?`<p class="small">${N(tot)} streams across these tracks.</p>`:''}`:'<p class="empty">Click a producer or beatmaker above to see their tracks. You can pick more than one.</p>'}
+ </div></section>`}
 let mFilter='',dkPending=null;
 function parseDK(txt,label){
  const lines=txt.replace(/\r/g,'').split('\n').filter(l=>l.trim());if(lines.length<2)throw new Error('no rows found');
@@ -1004,11 +1053,11 @@ function draw(){
  FWR=fwRows();
  let html;
  if(h.startsWith('track-'))html=vTrack(h.slice(6));
- else html=({tracks:vTracks,'tracks-roadmap':vRoadmap,licences:vLicences,marketing:vMarketing,'marketing-scaling':vMarketing,'marketing-interests':vMarketing,money:vMoney,'money-forecast':vForecast,rates:vRates,'overview-popularity':vPopularity,'overview-forecast':()=>vOverview('fc')}[h]||vOverview)();
+ else html=({tracks:vTracks,'tracks-roadmap':vRoadmap,licences:vLicences,'licences-production':vProduction,marketing:vMarketing,'marketing-scaling':vMarketing,'marketing-interests':vMarketing,money:vMoney,'money-forecast':vForecast,rates:vRates,'overview-popularity':vPopularity,'overview-forecast':()=>vOverview('fc')}[h]||vOverview)();
  const y=window.scrollY,same=draw.last===h;draw.last=h;
  document.getElementById('main').innerHTML=html;
  if(same)window.scrollTo(0,y);
- for(const a of document.querySelectorAll('#nav a')){const k=a.getAttribute('href').slice(1);a.classList.toggle('on',k===h||(k==='marketing'&&(h==='marketing-scaling'||h==='marketing-interests'))||(k==='tracks'&&h==='tracks-roadmap')||(k==='money'&&h==='money-forecast')||(k==='tracks'&&h.startsWith('track-'))||(k==='overview'&&!['popularity','tracks','tracks-roadmap','licences','marketing','marketing-scaling','marketing-interests','money','money-forecast','rates'].includes(h)&&!h.startsWith('track-')))}
+ for(const a of document.querySelectorAll('#nav a')){const k=a.getAttribute('href').slice(1);a.classList.toggle('on',k===h||(k==='marketing'&&(h==='marketing-scaling'||h==='marketing-interests'))||(k==='tracks'&&h==='tracks-roadmap')||(k==='money'&&h==='money-forecast')||(k==='licences'&&h==='licences-production')||(k==='tracks'&&h.startsWith('track-'))||(k==='overview'&&!['popularity','tracks','tracks-roadmap','licences','licences-production','marketing','marketing-scaling','marketing-interests','money','money-forecast','rates'].includes(h)&&!h.startsWith('track-')))}
  for(const b of document.querySelectorAll('#curSeg button'))b.classList.toggle('on',b.dataset.cur===cur);
  if(ro){ro.disconnect();ro=null}
  const fps=document.getElementById('fpchart');const fcs=document.getElementById('fchart');if(fps&&fcs){ro=new ResizeObserver(()=>{fcChart(fcs);fpChart(fps)});ro.observe(fcs);ro.observe(fps)}else if(fcs){ro=new ResizeObserver(()=>fcChart(fcs));ro.observe(fcs)}
@@ -1130,6 +1179,8 @@ document.addEventListener('click',e=>{
  const cso=e.target.closest('[data-csort]');if(cso){const k=cso.dataset.csort;const d0=['spent','budget','clicks','start'].includes(k)?-1:1;cSort=cSort.k!==k?{k,d:d0}:cSort.d===d0?{k,d:-d0}:{k:'',d:1};try{localStorage.setItem('bbcsort',JSON.stringify(cSort))}catch(x){}render();return}
  const af=e.target.closest('[data-attn]');if(af){const [k,v]=af.dataset.attn.split(':');ATT[k]=v;try{localStorage.setItem('bbattn2',JSON.stringify(ATT))}catch(x){}render();return}
  const ps=e.target.closest('[data-psort]');if(ps){const k=ps.dataset.psort;const d0=['title'].includes(k)?1:-1;pSort=pSort.k!==k?{k,d:d0}:pSort.d===d0?{k,d:-d0}:{k:'',d:1};try{localStorage.setItem('bbpsort',JSON.stringify(pSort))}catch(x){}render();return}
+ const pp=e.target.closest('[data-pp]');if(pp){const k=pp.dataset.pp;PSEL=PSEL.includes(k)?PSEL.filter(x=>x!==k):[...PSEL,k];try{localStorage.setItem('bbpsel',JSON.stringify(PSEL))}catch(x){}render();return}
+ if(e.target.closest('[data-ppclear]')){PSEL=[];try{localStorage.setItem('bbpsel','[]')}catch(x){}render();return}
  const so=e.target.closest('[data-tsort]');if(so){const k=so.dataset.tsort;const d0=['streams','lifetime','licences','release'].includes(k)?-1:1;tSort=tSort.k!==k?{k,d:d0}:tSort.d===d0?{k,d:-d0}:{k:'',d:1};try{localStorage.setItem('bbtsort',JSON.stringify(tSort))}catch(x){}render();return}
  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;if(!ACT[a])return;if(b.tagName==='A')e.preventDefault();
  if(ARM.has(a)&&!b.dataset.armed){b.dataset.armed='1';b.dataset.txt=b.textContent;b.textContent='Confirm';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent=b.dataset.txt}},4000);return}
