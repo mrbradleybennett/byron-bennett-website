@@ -647,7 +647,8 @@ function vMarketing(){
   const rec=+tr.budgetAUD;
   if(bud<rec-1)return{rec:money(rec),act:'ACTION',txt:`${nm(c)} is at ${cents(cpc)}, meeting the ${wk(tr)} target (${cents(+tr.cpcAUD)}): raise its budget from ${money(bud)} to ${money(rec)} (+${money(rec-bud)}).`};
   if(sp>=rec-1)return{rec:money(rec),act:'STOP',txt:`${nm(c)} has spent ${money(sp)}, which is at or past its scaling budget of ${money(rec)} (the ${wk(tr)} level for ${cents(cpc)} a click). Stop it now, or lower its budget to what it has spent. It only earns more budget if its CPC improves to the next week's target.`};
-  return{rec:money(rec),act:'RUN 1 MORE WEEK',txt:`${nm(c)} is at ${cents(cpc)} and its budget is at or above the ${wk(tr)} level.${capNote(rec)} Run 1 more week, then check the CPC again (it needs to hold ${cents(+tr.cpcAUD)} or less).`}};
+  const soon=bud>rec+1&&perDay>0&&(rec-sp)/perDay<7;
+  return{rec:money(rec),act:soon?'RUN UNTIL SCALING BUDGET':'RUN 1 MORE WEEK',txt:`${nm(c)} is at ${cents(cpc)} and its budget is at or above the ${wk(tr)} level.${capNote(rec)} ${soon?'Check the CPC again before then: if it has improved to the next week\'s target, it earns more budget.':'Run 1 more week, then check the CPC again'} (it needs to hold ${cents(+tr.cpcAUD)} or less).`}};
  const campTr=c=>{const cpc=cpcOf(c),tr=tierFor(cpc),pct=cBud(c)?Math.round(cAUD(c)/cBud(c)*100):0;
   return`<tr><td>${esc(nm(c))}</td><td>${esc(cType(c))}</td><td style="white-space:nowrap">${D(c.start)} – ${D(c.end)}</td>
   <td class="num">${money(cAUD(c))}</td><td class="num">${money(cBud(c))}</td><td class="num">${pct}%</td><td class="num">${N(+c.clicks||0)}</td>
