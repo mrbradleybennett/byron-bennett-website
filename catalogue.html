@@ -187,6 +187,10 @@ const COSTCAT=['Beat licence','Production','Mixing & mastering','Artwork','Video
 let CSCOPE={living:true,era:true};try{CSCOPE={...CSCOPE,...JSON.parse(localStorage.getItem('bbcscope')||'{}')}}catch(e){}
 const costOK=c=>c.status!=='superseded'&&(CSCOPE.living||c.category!=='LA living & travel')&&(CSCOPE.era||c.era!=='experiment');
 const CST=()=>S.costs.filter(costOK);
+/* Intellijend (Meta) spend the bank exports don't cover yet: campaign spend less the Meta charges already loaded as costs, per track (Facebook bills in arrears) */
+function adGap(id){id=id||'';const sp=S.campaigns.filter(c=>(c.trackId||'')===id).reduce((a,c)=>a+cAUD(c),0);
+ const bank=sumAUD(S.costs.filter(c=>(c.trackId||'')===id&&c.status!=='superseded'&&c.status!=='committed'&&(/meta|facebk|facebook/i.test(c.description||'')||/Meta ad charge/.test(c.note||''))));return Math.max(0,sp-bank)}
+const adGapAll=()=>[...new Set(S.campaigns.map(c=>c.trackId||''))].reduce((a,id)=>a+adGap(id),0);
 const REVSRC=['DistroKid (streaming)','DistroKid withdrawal','APRA AMCOS','Sync','Live','Merch','Other'];
 const today=()=>new Date().toISOString().slice(0,10);
 const R=()=>S.rates;
@@ -307,7 +311,7 @@ const earnRev=a=>a.filter(r=>r.source!=='DistroKid withdrawal');
 const tname=id=>{const t=S.tracks.find(t=>t.id===id);return t?t.title:id?id:'Catalogue-wide'};
 const byRel=(a,b)=>(b.release||'').localeCompare(a.release||'');
 function roll(t){const s=latest(t.id),f=fc(t,s),rt=rateFor(t),ps=rt.usd/1e6*R().usdAud;
- const cs=CST().filter(c=>c.trackId===t.id);const paid=sumAUD(cs.filter(c=>c.status!=='committed')),com=sumAUD(cs.filter(c=>c.status==='committed'));
+ const cs=CST().filter(c=>c.trackId===t.id);const ads=adGap(t.id),paid=sumAUD(cs.filter(c=>c.status!=='committed'))+ads,com=sumAUD(cs.filter(c=>c.status==='committed'));
  const mine=S.revenue.filter(r=>r.trackId===t.id);const rev=sumAUD(earnRev(mine));
  const dk=mine.filter(r=>r.saleMonth),actual=sumAUD(dk),other=sumAUD(earnRev(mine.filter(r=>!r.saleMonth)));
  const streams=s?+s.streams||0:0;let unrep=streams,lastM='';
@@ -320,7 +324,7 @@ function roll(t){const s=latest(t.id),f=fc(t,s),rt=rateFor(t),ps=rt.usd/1e6*R().
   if(need.every(m=>spot(t.id,m)>0))unrep=Math.max(0,streams-need.reduce((a,m)=>a+spot(t.id,m),0));
   else{const end=new Date(lastM+'-01T00:00:00Z');end.setUTCMonth(end.getUTCMonth()+1);const days=s?Math.max(0,(new Date(s.date+'T00:00:00Z')-end)/864e5):0;unrep=Math.min(streams,perDay(s)*days)}}
  const estPart=unrep*ps,est=actual+other+estPart;
- return{t,s,f,streams,day:perDay(s),est,actual,estPart,unrep,lastM,rate:rt,rev,paid,com,profit:est-paid,
+ return{t,s,f,streams,day:perDay(s),est,actual,estPart,unrep,lastM,rate:rt,rev,paid,ads,com,profit:est-paid,
   fRev:f?f.map(x=>est+Math.max(0,x-streams)*ps):null,fProfit:(f?est+Math.max(0,f[1]-streams)*ps:est)-paid-com}}
 function flags(t,r){const out=[];const ls=licOf(t.id);
  if(t.status!=='upcoming'&&!ls.length)out.push(['warn','No licence on file']);
@@ -371,10 +375,10 @@ function vOverview(tab){tab=tab==='fc'?'fc':'sum';
  const ts=S.tracks.filter(t=>t.status!=='unreleased');if(!S.tracks.length)return emptyCat();
  const rs=ts.map(roll).filter(r=>r.s).sort((a,b)=>(b.f?b.f[1]:0)-(a.f?a.f[1]:0));
  const tot=k=>rs.reduce((a,r)=>a+(typeof k==='function'?k(r):r[k]),0);
- const gen=CST().filter(c=>!c.trackId);const genPaid=sumAUD(gen.filter(c=>c.status!=='committed')),genCom=sumAUD(gen.filter(c=>c.status==='committed'));
+ const gen=CST().filter(c=>!c.trackId);const genPaid=sumAUD(gen.filter(c=>c.status!=='committed'))+adGap(''),genCom=sumAUD(gen.filter(c=>c.status==='committed'));
  const genRev=sumAUD(earnRev(S.revenue.filter(r=>!r.trackId)));
  const dk=S.revenue.filter(r=>r.dkPlays>0),dkRate=dk.length?dk.reduce((a,r)=>a+(+r.amount||0),0)/dk.reduce((a,r)=>a+(+r.dkPlays||0),0)*1e6:0;
- const allPaid=sumAUD(CST().filter(c=>c.status!=='committed')),allCom=sumAUD(CST().filter(c=>c.status==='committed'));
+ const allPaid=sumAUD(CST().filter(c=>c.status!=='committed'))+adGapAll(),allCom=sumAUD(CST().filter(c=>c.status==='committed'));
  const L=[0,1,2].map(i=>tot(r=>r.f?r.f[i]:r.streams));
  const est=tot('est'),fRev=tot(r=>r.fRev?r.fRev[1]:r.est),cr=catRate(),actTot=tot('actual');
  const last=rs.map(r=>r.s.date).sort().pop();
@@ -388,7 +392,7 @@ function vOverview(tab){tab=tab==='fc'?'fc':'sum';
  const pth=(k,l,num)=>`<th${num?' class="num"':''} aria-sort="${pSort.k===k?(pSort.d>0?'ascending':'descending'):'none'}"><button class="sortbtn" data-psort="${k}">${l}${pSort.k===k?(pSort.d>0?' ▲':' ▼'):''}</button></th>`;
  const rows=prs.map(r=>`<tr><td><a href="#track-${esc(r.t.id)}">${esc(r.t.title)}</a><br>${tags(flags(r.t,r))}</td><td style="white-space:nowrap">${D(r.t.release)}</td>
   <td class="num">${N(r.streams)}</td><td class="num">${N(r.day)}</td><td class="num">${r.f?M(r.f[1]):'—'}</td>
-  <td class="num">${money(r.est)}${r.actual?`<br><span class="small">${money(r.actual)} actual</span>`:''}</td><td class="num">US$${N(r.rate.usd)}<br><span class="small">${esc(r.rate.kind)}</span></td><td class="num">${money(r.paid)}</td>
+  <td class="num">${money(r.est)}${r.actual?`<br><span class="small">${money(r.actual)} actual</span>`:''}</td><td class="num">US$${N(r.rate.usd)}<br><span class="small">${esc(r.rate.kind)}</span></td><td class="num">${money(r.paid)}${r.ads>=1?`<br><span class="small">incl. ${money(r.ads)} ads not yet billed</span>`:''}</td>
   <td class="num ${r.profit<0?'neg':'pos'}">${money(r.profit)}</td><td class="num ${r.fProfit<0?'neg':'pos'}">${money(r.fProfit)}</td></tr>`).join('');
   const attnAll=attnItems(rs);
  if(tab==='fc')return`<section class="band"><div class="wrap">${ovSub('fc')}
@@ -405,7 +409,7 @@ function vOverview(tab){tab=tab==='fc'?'fc':'sum';
  ${genRev||gen.length?`<tr><td>Catalogue-wide costs &amp; revenue</td><td></td><td></td><td></td><td></td><td class="num">${genRev?money(genRev):'—'}</td><td></td><td class="num">${money(genPaid)}</td><td class="num neg">${money(-genPaid)}</td><td class="num neg">${money(-genPaid-genCom)}</td></tr>`:''}
  <tr class="tot"><td>Total</td><td></td><td class="num">${N(tot('streams'))}</td><td class="num">${N(tot('day'))}</td><td class="num">${M(L[1])}</td><td class="num">${money(est+genRev)}</td><td class="num">${cr?'US$'+N(cr):''}</td><td class="num">${money(allPaid)}</td><td class="num">${money(est+genRev-allPaid)}</td><td class="num">${money(fRev+genRev-allPaid-allCom)}</td></tr>
  </tbody></table></div>
- <p class="small">“Earned” uses actual DistroKid earnings for the months DistroKid has reported, plus streams × the per-1M rate for streams it hasn't reported yet. “Per 1M streams” is what each track actually earns from DistroKid (all stores) per 1M Spotify streams, over the months DistroKid has reported Spotify for it, and it drives each track's forecast; otherwise the catalogue's actual rate scaled to Byron's master share, or the setting on the Rates page. DistroKid withdrawals are cash transfers and aren't counted. Lifetime profit takes off committed costs too.</p></div></section>
+ <p class="small">“Earned” uses actual DistroKid earnings for the months DistroKid has reported, plus streams × the per-1M rate for streams it hasn't reported yet. “Per 1M streams” is what each track actually earns from DistroKid (all stores) per 1M Spotify streams, over the months DistroKid has reported Spotify for it, and it drives each track's forecast; otherwise the catalogue's actual rate scaled to Byron's master share, or the setting on the Rates page. DistroKid withdrawals are cash transfers and aren't counted. Lifetime profit takes off committed costs too. “Costs paid” includes Intellijend ad spend that isn't in the bank exports yet (campaign spend less the Meta charges already loaded for that track), so a running campaign counts straight away; once the bank export with those charges is loaded, the gap closes and nothing is counted twice.</p></div></section>
  `;
  return`<section class="band"><div class="wrap">${ovSub('sum')}
  <h1>Catalogue summary</h1>
@@ -544,7 +548,7 @@ function vTrack(id){
  <div class="kpi"><b>${N(r.day)}</b><span>Streams a day now</span></div>
  <div class="kpi"><b>${r.f?M(r.f[1]):'—'}</b><span>${r.f?'Lifetime, likely ('+M(r.f[0])+'–'+M(r.f[2])+')':'Lifetime: add a snapshot'}</span></div>
  <div class="kpi"><b>${money(r.est)}</b><span>Earned to date${r.actual?' ('+money(r.actual)+' actual to '+esc(r.lastM)+')':' (est.)'}</span></div>
- <div class="kpi"><b>${money(r.paid)}</b><span>Costs paid${r.com?' · '+money(r.com)+' committed':''}</span></div>
+ <div class="kpi"><b>${money(r.paid)}</b><span>Costs paid${r.ads>=1?' (incl. '+money(r.ads)+' ads not yet billed)':''}${r.com?' · '+money(r.com)+' committed':''}</span></div>
  <div class="kpi"><b class="${r.fProfit<0?'neg':'pos'}">${money(r.fProfit)}</b><span>Lifetime profit, likely</span></div>
  ${(pp=>pp?`<div class="kpi"><b>${N(pp.popularity)}</b><span>Spotify popularity (${D(pp.date)})</span></div>`:'')(popLast(t.id))}</div>
  ${t.masterSplit||t.publishingSplit?`<dl class="splits"><dt>Master split</dt><dd>${esc(t.masterSplit||'—')}</dd><dt>Publishing</dt><dd>${esc(t.publishingSplit||'—')}</dd></dl>`:''}
