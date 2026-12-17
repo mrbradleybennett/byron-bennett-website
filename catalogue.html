@@ -298,7 +298,7 @@ function attnItems(rs){const out=[],add=(sev,t,txt,k='lic')=>out.push({sev,t,txt
   needEx(t,ls,add);
   if(!ls.length)add('critical',t,'Released with no licence on file');
   for(const l of ls){if(l.status==='superseded')continue;
-   if(l.status==='pending')add('high',t,(l.type||'Licence')+' pending');
+   if(l.status==='pending')add(l.priority||'high',t,(l.type||'Licence')+' pending');
    if(+l.cap){const cap=+l.cap,used=(r.streams||0)/cap,f=r.f||[r.streams,r.streams,r.streams],u=Math.round(used*100);
     const txt=`${pname(l)} cap ${M(cap)} · ${u}% used now · forecast ${M(f[1])} likely, up to ${M(f[2])}`;
     if(used>=1||(used>=.8&&f[1]>=cap))add('critical',t,txt);else if(f[1]>cap)add('high',t,txt);else if(f[2]>cap)add('medium',t,txt);else if(used>=.5)add('low',t,txt)}
@@ -308,7 +308,7 @@ function attnItems(rs){const out=[],add=(sev,t,txt,k='lic')=>out.push({sev,t,txt
  for(const t of S.tracks.filter(t=>t.status==='upcoming')){const d=t.release?daysTo(t.release):null,ls=licOf(t.id).filter(l=>l.status!=='superseded');needEx(t,ls,add);
   if(d!=null&&d<0)add('high',t,'Release date '+D(t.release)+' has passed: release it or move it','gen');
   else if(!ls.length)add(d!=null&&d<=14?'critical':d!=null&&d<=45?'high':'medium',t,'No licence yet · releases '+D(t.release)+(d!=null?' ('+d+' days)':''));
-  else{for(const l of ls)if(l.status==='pending')add(d!=null&&d<=14?'high':'medium',t,(l.type||'Licence')+' pending · releases '+D(t.release));
+  else{for(const l of ls)if(l.status==='pending')add(l.priority||(d!=null&&d<=14?'high':'medium'),t,(l.type||'Licence')+' pending · releases '+D(t.release));
    add('low',t,'Releases '+D(t.release)+(d!=null?' ('+d+' days)':''),'gen')}
   const c=roll(t).com;if(c)add('low',t,money(c)+' committed','gen')}
  return out.sort((a,b)=>SEV.indexOf(a.sev)-SEV.indexOf(b.sev)||(a.t.release||'').localeCompare(b.t.release||''))}
@@ -1130,7 +1130,7 @@ const TF=[{k:'title',l:'Title',req:1},{k:'status',l:'Status',t:'select',o:[['rel
  {k:'hlLow',l:'Days for daily streams to halve: low case',t:'number',d:90},{k:'hlLikely',l:'… likely case',t:'number',d:150},{k:'hlHigh',l:'… high case',t:'number',d:270},{k:'notes',l:'Notes',t:'textarea'},...DF.flatMap(([g,fs])=>fs.filter(([k])=>k!=='isrc').map(([k,l])=>({k,l:g+' · '+l})))];
 const LF=[{k:'trackIds',l:'Covers tracks',t:'tracks'},{k:'kind',l:'Kind',t:'select',o:['Beat licence','Producer agreement','Remix agreement','Other']},{k:'beat',l:'Beat name'},{k:'producer',l:'Licensor / producer'},{k:'short',l:'Short name used in alerts (e.g. Wolfgang)'},{k:'contact',l:'Contact email'},{k:'type',l:'Licence type',req:1},{k:'status',l:'Status',t:'select',o:['active','pending','superseded','expired']},
  {k:'date',l:'Date',t:'date'},{k:'fee',l:'Fee',t:'number'},{k:'currency',l:'Currency',t:'select',o:['USD','AUD','EUR']},{k:'exclusive',l:'Exclusive',t:'select',o:['no','yes']},
- {k:'limits',l:'Usage limits, as written'},{k:'cap',l:'Monetised stream cap, as a number (blank if none)',t:'number'},{k:'cancelEnds',l:'Producer can cancel until (date)',t:'date'},{k:'masterToProducer',l:'Master share to others (%)',t:'number'},{k:'publishing',l:'Publishing split'},{k:'notes',l:'Notes',t:'textarea'}];
+ {k:'limits',l:'Usage limits, as written'},{k:'cap',l:'Monetised stream cap, as a number (blank if none)',t:'number'},{k:'cancelEnds',l:'Producer can cancel until (date)',t:'date'},{k:'masterToProducer',l:'Master share to others (%)',t:'number'},{k:'publishing',l:'Publishing split'},{k:'priority',l:'Needs attention priority while pending (blank = automatic)',t:'select',o:['','critical','high','medium','low']},{k:'notes',l:'Notes',t:'textarea'}];
 const CF=[{k:'trackId',l:'Track',t:'select',o:null},{k:'date',l:'Date',t:'date',d:today()},{k:'category',l:'Category',t:'select',o:COSTCAT},{k:'description',l:'Description'},
  {k:'amount',l:'Amount',t:'number',req:1},{k:'currency',l:'Currency',t:'select',o:['AUD','USD','EUR']},{k:'status',l:'Status',t:'select',o:['paid','committed']}];
 const RF=[{k:'trackId',l:'Track',t:'select',o:null},{k:'date',l:'Date received',t:'date',d:today()},{k:'source',l:'Source',t:'select',o:REVSRC},{k:'description',l:'Description (period, statement no.)'},
